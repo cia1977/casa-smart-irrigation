@@ -1,6 +1,6 @@
 # Rain Bird zónavezérlés
 
-Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.1.7 tesztverzió.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
+Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.1.8 tesztverzió.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
 
 ## Telepítés
 
