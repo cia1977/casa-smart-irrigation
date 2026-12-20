@@ -56,7 +56,7 @@ async def async_setup_entry(hass, entry):
         "casa-irrigation-panel",
         sidebar_title="Rain Bird zónavezérlés",
         sidebar_icon="mdi:sprinkler-variant",
-        module_url="/casa-irrigation-assets/panel.js?v=0.1.4",
+        module_url="/casa-irrigation-assets/panel.js?v=0.1.5",
         require_admin=True,
     )
     hass.data[DOMAIN] = ctl

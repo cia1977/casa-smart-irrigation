@@ -1,6 +1,6 @@
 # Rain Bird zónavezérlés
 
-Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.1.4 tesztverzió.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
+Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.1.5 tesztverzió.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
 
 ## Telepítés
 
@@ -12,7 +12,7 @@ Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home As
 
 ## Zónanevek
 
-A beállítási ablak magyar zónaszámokat és az elérhető egyedi neveket mutatja. A panel induláskor a kijelölt és az alapértelmezett műszerfal kártyáiban keres azonos entitásazonosítóhoz rendelt egyszerű neveket. A Zónák → Nevek keresése gombbal újraolvashatod őket. Ellentmondó nevek és sablonok esetén a legutóbbi egyértelmű név vagy az entitás neve marad. A Saját név mező elsőbbséget élvez. A Mentés gomb helyben tárolja a változtatásokat. Az eredeti kapcsolók neve változatlan.
+A beállítási ablak magyar zónaszámokat és az elérhető egyedi neveket mutatja. A panel induláskor a kijelölt és az alapértelmezett műszerfal kártyáiban keres azonos entitásazonosítóhoz rendelt egyszerű neveket. A Beállítás → Nevek keresése gombbal újraolvashatod őket. Ellentmondó nevek és sablonok esetén a legutóbbi egyértelmű név vagy az entitás neve marad. A Saját név mező elsőbbséget élvez. A Mentés gomb helyben tárolja a változtatásokat. Az eredeti kapcsolók neve változatlan.
 
 ## Első próba
 
