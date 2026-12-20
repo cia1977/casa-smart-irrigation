@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Casa Smart Irrigation",
+        "title": "Rain Bird zónavezérlés",
         "description": "Select all zones of one Rain Bird controller. Winter lock is on by default.",
         "data": { "zones": "Rain Bird zones", "weather": "Weather" }
       }

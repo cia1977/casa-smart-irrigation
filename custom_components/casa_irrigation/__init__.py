@@ -11,7 +11,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt
-from .logic import defaults, checked, decision, plan, next_run
+from .logic import dashboard_names, defaults, checked, decision, plan, next_run
 
 DOMAIN = "casa_irrigation"
 PATH = "casa-irrigation"
@@ -39,9 +39,9 @@ async def async_setup_entry(hass, entry):
         hass,
         PATH,
         "casa-irrigation-panel",
-        sidebar_title="Öntözésvezérlés",
+        sidebar_title="Rain Bird zónavezérlés",
         sidebar_icon="mdi:sprinkler-variant",
-        module_url="/casa-irrigation-assets/panel.js?v=0.1.0",
+        module_url="/casa-irrigation-assets/panel.js?v=0.1.1",
         require_admin=True,
     )
     hass.data[DOMAIN] = ctl
@@ -68,7 +68,7 @@ async def async_remove_entry(hass, entry):
 @ws.websocket_command(
     {
         vol.Required("type"): DOMAIN + "/panel",
-        vol.Required("op"): vol.In(["get", "save", "run", "stop", "preview"]),
+        vol.Required("op"): vol.In(["get", "save", "run", "stop", "preview", "names"]),
         vol.Optional("data"): dict,
     }
 )
@@ -114,6 +114,46 @@ class Controller:
             self.active = self.db["pending"]
             await self.stop("Megszakított ciklus újraindítás után")
         self.rise = self.sun()
+        await self.read_names()
+
+    async def read_names(self):
+        documents = []
+        try:
+            from homeassistant.components.lovelace import LOVELACE_DATA
+
+            boards = self.h.data[LOVELACE_DATA].dashboards
+            for path, board in list(boards.items()):
+                title = (board.config or {}).get("title", "")
+                if (
+                    path not in (None, "lovelace", "casa-smart", "dashboard-casa-smart")
+                    and str(title).strip().casefold() != "casa smart"
+                ):
+                    continue
+                try:
+                    async with asyncio.timeout(3):
+                        doc = await board.async_load(False)
+                    if doc:
+                        documents.append(doc)
+                except Exception:
+                    LOG.debug("Dashboard unavailable", exc_info=True)
+            found = dashboard_names(documents, self.ids)
+        except Exception:
+            LOG.debug("Name lookup unavailable", exc_info=True)
+            found = {}
+        self.found = len(found)
+        cache = self.db.setdefault("aliases", {})
+        if any(cache.get(i) != v for i, v in found.items()):
+            cache.update(found)
+            await self.store.async_save(self.db)
+
+    def zone_name(self, i):
+        label = next((z.get("label") for z in self.c["zones"] if z["id"] == i), None)
+        return (
+            label
+            or self.db.get("aliases", {}).get(i)
+            or self.attrs(i).get("friendly_name")
+            or i
+        )
 
     def state(self, i):
         s = self.h.states.get(i)
@@ -208,7 +248,8 @@ class Controller:
             due=self.due.isoformat() if self.due else None,
             next=t.isoformat() if t else None,
             states={i: self.state(i) for i in self.ids},
-            names={i: self.attrs(i).get("friendly_name", i) for i in self.ids},
+            found=self.found,
+            names={i: self.zone_name(i) for i in self.ids},
         )
 
     async def record(self, text, **extra):
@@ -219,7 +260,7 @@ class Controller:
         n = self.c["notify"]
         if n and self.h.services.has_service("notify", n):
             await self.h.services.async_call(
-                "notify", n, {"message": text, "title": "Öntözésvezérlés"}
+                "notify", n, {"message": text, "title": "Rain Bird zónavezérlés"}
             )
 
     async def stop(self, reason="Leállítás és téli zár"):
@@ -260,6 +301,8 @@ class Controller:
             raise ValueError("Futó vagy lezáratlan ciklus")
         if data.get("rev") != self.db["rev"]:
             raise ValueError("A beállítás megváltozott. Frissítsd az oldalt.")
+        if op == "names":
+            return await self.read_names()
         if op == "save":
             c = checked(data["cfg"], self.ids)
             if c["sensor"] and not c["sensor"].startswith("binary_sensor."):
@@ -288,10 +331,7 @@ class Controller:
         if test:
             return await self.record(
                 prefix
-                + " / ".join(
-                    f"{self.attrs(z['id']).get('friendly_name', z['id'])} {m} perc"
-                    for z, m in rows
-                )
+                + " / ".join(f"{self.zone_name(z['id'])} {m} perc" for z, m in rows)
             )
         if self.c["mode"] != "live" or self.closed:
             return
@@ -363,7 +403,7 @@ class Controller:
         except Exception:
             return await self.stop("Indítási hiba • ellenőrizd a vezérlőt")
         await self.record(
-            f"{self.attrs(i).get('friendly_name', i)} • {m} perc",
+            f"{self.zone_name(i)} • {m} perc",
             zone=i,
             minutes=m,
             litres=m * z["flow"] or None,

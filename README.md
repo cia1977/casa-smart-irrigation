@@ -1,14 +1,18 @@
-# Casa Smart Irrigation
+# Rain Bird zónavezérlés
 
-Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.1.0 tesztverzió.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
+Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.1.1 tesztverzió.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
 
 ## Telepítés
 
 1. A Home Assistantban állítsd be a hivatalos [Rain Bird integrációt](https://www.home-assistant.io/integrations/rainbird/). Ellenőrizd az összes zónakapcsolót és a napi előrejelzést támogató időjárás-entitást. A tesztelt Core verzió 2026.12.3.
 2. [Tároló hozzáadása a HACS-hoz](https://my.home-assistant.io/redirect/hacs_repository/?owner=cia1977&repository=casa-smart-irrigation&category=integration) vagy HACS → ⋮ → Egyéni tárolók → https://github.com/cia1977/casa-smart-irrigation → Integration.
-3. Töltsd le a Casa Smart Irrigation integrációt a main ágról. Indítsd újra a Home Assistantot.
-4. Beállítások → Eszközök és szolgáltatások → Integráció hozzáadása → Casa Smart Irrigation. Válaszd ki ugyanannak a vezérlőnek az összes zónáját és az időjárást.
-5. Rendszergazdaként nyisd meg az **Öntözésvezérlés** panelt. Ha kell, frissítsd a böngészőt. Az oldalsáv szerkesztésében húzd a Fűtésvezérlés alá. Külön Lovelace-erőforrás és YAML nem szükséges.
+3. Töltsd le a Rain Bird zónavezérlés integrációt a main ágról. Indítsd újra a Home Assistantot.
+4. Beállítások → Eszközök és szolgáltatások → Integráció hozzáadása → Rain Bird zónavezérlés. Válaszd ki ugyanannak a vezérlőnek az összes zónáját és az időjárást.
+5. Rendszergazdaként nyisd meg a **Rain Bird zónavezérlés** panelt. Ha kell, frissítsd a böngészőt. Az oldalsáv szerkesztésében húzd a Fűtési statisztika alá. Külön Lovelace-erőforrás és YAML nem szükséges.
+
+## Zónanevek
+
+A beállítási ablak a Home Assistant eredeti kapcsolóneveit mutatja. A panel induláskor a Casa Smart és az alapértelmezett műszerfal kártyáiban keres azonos entitásazonosítóhoz rendelt egyszerű neveket. A Zónák → Nevek keresése gombbal újraolvashatod őket. Ellentmondó nevek és sablonok esetén a legutóbbi egyértelmű név vagy az entitás neve marad. A Saját név mező elsőbbséget élvez. A Mentés gomb helyben tárolja a változtatásokat. Az eredeti kapcsolók neve változatlan.
 
 ## Első próba
 

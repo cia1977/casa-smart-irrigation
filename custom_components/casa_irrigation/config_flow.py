@@ -27,7 +27,7 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
                 and len({reg.async_get(i).config_entry_id for i in zones}) == 1
             ):
                 return self.async_create_entry(
-                    title="Öntözésvezérlés", data={**user_input, "zones": zones}
+                    title="Rain Bird zónavezérlés", data={**user_input, "zones": zones}
                 )
             errors["base"] = "controller"
         weather = self.hass.states.async_entity_ids("weather")

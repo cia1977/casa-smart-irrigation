@@ -34,6 +34,14 @@ def checked(c, ids):
     number(c["rain"], 1, 50)
     number(c["frost"], 2, 12)
     for z in c["zones"]:
+        label = z.get("label", "")
+        if (
+            not isinstance(label, str)
+            or len(label) > 80
+            or (label and not label.isprintable())
+        ):
+            raise ValueError("Érvénytelen zónanév")
+        z["label"] = label.strip()
         number(z["minutes"], 1, 60)
         number(z["flow"], 0, 500)
         if type(z["enabled"]) != bool or type(z["adjust"]) != bool:
@@ -95,3 +103,32 @@ def plan(c, factor, zone=None):
         for z in c["zones"]
         if factor and z["enabled"] and (not zone or zone == z["id"])
     ]
+
+
+def dashboard_names(documents, ids):
+    """Match literal card names only by exact switch ID, never by position."""
+    candidates = {i: set() for i in ids}
+
+    def scan(value):
+        if isinstance(value, list):
+            for item in value:
+                scan(item)
+        elif isinstance(value, dict):
+            entity = value.get("entity", value.get("entity_id"))
+            name = value.get("name")
+            if (
+                isinstance(entity, str)
+                and entity in candidates
+                and isinstance(name, str)
+            ):
+                name = name.strip()
+                if 0 < len(name) <= 80 and not any(
+                    s in name for s in ("{{", "[[", "{%", "\n", "\r")
+                ):
+                    candidates[entity].add(name)
+            for item in value.values():
+                scan(item)
+
+    for doc in documents:
+        scan(doc)
+    return {i: next(iter(names)) for i, names in candidates.items() if len(names) == 1}

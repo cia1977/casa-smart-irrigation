@@ -44,3 +44,35 @@ class TestGarden(unittest.TestCase):
             next_run(self.c, datetime(2027, 1, 4, 4), None, "2027-01-04"),
             datetime(2027, 1, 11, 5),
         )
+
+
+class Names(unittest.TestCase):
+    def test_exact_and_ambiguous(self):
+        from logic import dashboard_names
+
+        doc = {
+            "views": [
+                {
+                    "cards": [
+                        {
+                            "entities": [
+                                {"entity": "switch.b", "name": "B"},
+                                {"entity": "switch.a", "name": "Kert"},
+                                {"entity": "switch.b", "name": "Másik"},
+                                {"entity": "switch.c", "name": "{{ template }}"},
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+        self.assertEqual(
+            dashboard_names([doc], ["switch.b", "switch.a", "switch.c"]),
+            {"switch.a": "Kert"},
+        )
+
+    def test_legacy_and_override(self):
+        c = defaults(["a"])
+        self.assertEqual(checked(c, ["a"])["zones"][0]["label"], "")
+        c["zones"][0]["label"] = " Kert "
+        self.assertEqual(checked(c, ["a"])["zones"][0]["label"], "Kert")

@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Öntözésvezérlés",
+        "title": "Rain Bird zónavezérlés",
         "description": "Válaszd ki egy Rain Bird vezérlő összes zónáját. A rendszer téli zárral indul.",
         "data": { "zones": "Rain Bird zónák", "weather": "Időjárás" }
       }
