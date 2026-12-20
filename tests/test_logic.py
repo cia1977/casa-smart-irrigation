@@ -76,3 +76,18 @@ class Names(unittest.TestCase):
         self.assertEqual(checked(c, ["a"])["zones"][0]["label"], "")
         c["zones"][0]["label"] = " Kert "
         self.assertEqual(checked(c, ["a"])["zones"][0]["label"], "Kert")
+
+
+class Labels(unittest.TestCase):
+    def test_generic_and_custom(self):
+        from logic import display_zone, zone_number, clean_event
+
+        self.assertEqual(display_zone(4, "Rain Bird Sprinkler 4"), "4. zóna")
+        self.assertEqual(display_zone(4, "Kert", "Rain Bird Sprinkler 4"), "Kert")
+        self.assertEqual(display_zone(8, "switch.rain_bird_sprinkler_8"), "8. zóna")
+        self.assertEqual(zone_number("switch.rain_bird_sprinkler_6", {}, 1), 6)
+        self.assertEqual(zone_number("switch.custom", {"zone": 3}, 1), 3)
+        self.assertEqual(
+            clean_event("Próba • Rain Bird Sprinkler 2 / switch.rain_bird_sprinkler_3"),
+            "Próba • 2. zóna / 3. zóna",
+        )

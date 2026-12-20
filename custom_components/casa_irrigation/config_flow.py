@@ -2,6 +2,12 @@ from homeassistant import config_entries
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
 import voluptuous as vol
+from homeassistant.helpers.selector import (
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+)
+from .logic import display_zone, zone_number
 
 DOMAIN = "casa_irrigation"
 
@@ -18,6 +24,18 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
             for e in reg.entities.values()
             if e.platform == "rainbird" and e.domain == "switch" and not e.disabled
         )
+        options = []
+        controllers = list(dict.fromkeys(reg.async_get(i).config_entry_id for i in ids))
+        for index, i in enumerate(ids, 1):
+            state = self.hass.states.get(i)
+            attrs = state.attributes if state else {}
+            n = zone_number(i, attrs, index)
+            name = display_zone(n, attrs.get("friendly_name"))
+            title = name if name == f"{n}. zóna" else f"{n}. zóna · {name}"
+            if len(controllers) > 1:
+                controller = controllers.index(reg.async_get(i).config_entry_id) + 1
+                title = f"{controller}. vezérlő · {title}"
+            options.append({"label": title, "value": i})
         errors = {}
         if user_input:
             zones = list(dict.fromkeys(user_input["zones"]))
@@ -36,9 +54,9 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
             data_schema=vol.Schema(
                 {
-                    vol.Required("zones", default=ids): EntitySelector(
-                        EntitySelectorConfig(
-                            domain="switch", integration="rainbird", multiple=True
+                    vol.Required("zones", default=ids): SelectSelector(
+                        SelectSelectorConfig(
+                            options=options, multiple=True, mode=SelectSelectorMode.LIST
                         )
                     ),
                     vol.Required(

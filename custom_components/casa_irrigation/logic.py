@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta, datetime
 from math import isfinite
 
@@ -132,3 +133,40 @@ def dashboard_names(documents, ids):
     for doc in documents:
         scan(doc)
     return {i: next(iter(names)) for i, names in candidates.items() if len(names) == 1}
+
+
+def zone_number(entity, attrs, fallback):
+    value = str(attrs.get("zone", ""))
+    if value.isdecimal() and int(value) > 0:
+        return int(value)
+    for source in (entity, attrs.get("friendly_name") or ""):
+        match = re.search(r"sprinkler[ _-]*(\d+)", source, re.I)
+        if match:
+            return int(match[1])
+    return fallback
+
+
+def display_zone(number, *names):
+    for name in names:
+        if not isinstance(name, str):
+            continue
+        name = name.strip()
+        if (
+            not name
+            or name.startswith("switch.")
+            or re.fullmatch(
+                r"(?:rain[ _-]*bird[ _-]*)?(?:sprinkler|spinkler)[ _-]*\d*", name, re.I
+            )
+        ):
+            continue
+        return name
+    return f"{number}. zóna"
+
+
+def clean_event(text):
+    return re.sub(
+        r"\b(?:switch\.)?(?:rain[ _-]*bird[ _-]*)?(?:sprinkler|spinkler)[ _-]*(\d+)\b",
+        r"\1. zóna",
+        text,
+        flags=re.I,
+    )

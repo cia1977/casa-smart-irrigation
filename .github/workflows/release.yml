@@ -2,7 +2,7 @@ name: Rain Bird release
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/release.yml']
+    paths: ['notes/0.1.4.md']
   workflow_dispatch:
 permissions:
   contents: write

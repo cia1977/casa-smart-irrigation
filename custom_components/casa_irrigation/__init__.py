@@ -11,7 +11,17 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt
-from .logic import dashboard_names, defaults, checked, decision, plan, next_run
+from .logic import (
+    clean_event,
+    display_zone,
+    zone_number,
+    dashboard_names,
+    defaults,
+    checked,
+    decision,
+    plan,
+    next_run,
+)
 
 DOMAIN = "casa_irrigation"
 PATH = "casa-irrigation"
@@ -31,7 +41,7 @@ async def async_setup(hass, config):
                 "/casa-irrigation-assets/panel.js",
                 str(Path(__file__).with_name("panel.js")),
                 False,
-            )
+            ),
         ]
     )
     return True
@@ -46,7 +56,7 @@ async def async_setup_entry(hass, entry):
         "casa-irrigation-panel",
         sidebar_title="Rain Bird zónavezérlés",
         sidebar_icon="mdi:sprinkler-variant",
-        module_url="/casa-irrigation-assets/panel.js?v=0.1.3",
+        module_url="/casa-irrigation-assets/panel.js?v=0.1.4",
         require_admin=True,
     )
     hass.data[DOMAIN] = ctl
@@ -152,13 +162,16 @@ class Controller:
             cache.update(found)
             await self.store.async_save(self.db)
 
+    def number(self, i):
+        return zone_number(i, self.attrs(i), self.ids.index(i) + 1)
+
     def zone_name(self, i):
         label = next((z.get("label") for z in self.c["zones"] if z["id"] == i), None)
-        return (
-            label
-            or self.db.get("aliases", {}).get(i)
-            or self.attrs(i).get("friendly_name")
-            or i
+        return display_zone(
+            self.number(i),
+            label,
+            self.db.get("aliases", {}).get(i),
+            self.attrs(i).get("friendly_name"),
         )
 
     def state(self, i):
@@ -274,7 +287,14 @@ class Controller:
         now = dt.now()
         t = next_run(self.c, now, self.sun(), self.db["last"])
         return dict(
-            **self.db,
+            **{
+                **self.db,
+                "history": [
+                    {**event, "text": clean_event(event["text"])}
+                    for event in self.db["history"]
+                ],
+            },
+            numbers={i: self.number(i) for i in self.ids},
             now=now.isoformat(),
             temp=a.get("temperature") if a.get("temperature_unit") == "°C" else None,
             humidity=a.get("humidity"),
