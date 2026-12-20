@@ -31,6 +31,9 @@ def checked(c, ids):
         number(d, 0, 6)
     if datetime.strptime(c["time"], "%H:%M").strftime("%H:%M") != c["time"]:
         raise ValueError("Hibás időpont")
+    if "week" not in c:
+        c["week"] = legacy_week(c)
+    validate_week(c["week"])
     number(c["pause"], 10, 600)
     number(c["rain"], 1, 50)
     number(c["frost"], 2, 12)
@@ -52,24 +55,73 @@ def checked(c, ids):
     return c
 
 
-def next_run(c, now, sun, last):
-    if c["sun"]:
-        if (
-            not sun
-            or sun <= now
-            or sun.weekday() not in c["days"]
-            or last == sun.date().isoformat()
-        ):
-            return None
-        return sun
-    h, m = map(int, c["time"].split(":"))
-    for offset in range(8):
-        t = (now + timedelta(days=offset)).replace(
-            hour=h, minute=m, second=0, microsecond=0
+def legacy_week(c):
+    late = not c["sun"] and c["time"] >= "12:00"
+    return [
+        dict(
+            morning=d in c["days"] and not late,
+            evening=d in c["days"] and late,
+            dawn=c["sun"],
+            am="05:00" if late else c["time"],
+            pm=c["time"] if late else "20:00",
         )
-        if t >= now and t.weekday() in c["days"] and last != t.date().isoformat():
-            return t
+        for d in range(7)
+    ]
+
+
+def validate_week(week):
+    if not isinstance(week, list) or len(week) != 7:
+        raise ValueError("A heti programhoz hét nap szükséges")
+    for row in week:
+        if any(type(row[k]) is not bool for k in ("morning", "evening", "dawn")):
+            raise ValueError("Hibás kapcsolóállás")
+        for key in ("am", "pm"):
+            if not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", row[key]):
+                raise ValueError("Adj meg érvényes időpontot minden naphoz.")
+        if (
+            row["morning"]
+            and row["evening"]
+            and not row["dawn"]
+            and row["am"] >= row["pm"]
+        ):
+            raise ValueError("Az esti időpont legyen később a reggelinél.")
+
+
+def scheduled(c, date, sun, last):
+    row = (c.get("week") or legacy_week(c))[date.weekday()]
+    day = date.date().isoformat()
+    for slot, key in (("morning", "am"), ("evening", "pm")):
+        if not row[slot] or (last.get(slot) if isinstance(last, dict) else last) == day:
+            continue
+        if slot == "morning" and row["dawn"]:
+            if sun and sun.date() == date.date():
+                yield slot, sun
+            continue
+        hour, minute = map(int, row[key].split(":"))
+        yield (
+            slot,
+            date.replace(hour=hour, minute=minute, second=0, microsecond=0, fold=0),
+        )
+
+
+def next_run(c, now, sun, last):
+    for offset in range(8):
+        times = [
+            t
+            for _, t in scheduled(c, now + timedelta(days=offset), sun, last)
+            if t >= now
+        ]
+        if times:
+            return min(times)
     return None
+
+
+def due_slots(c, now, sun, last):
+    return [
+        slot
+        for slot, t in scheduled(c, now, sun, last)
+        if 0 <= (now - t).total_seconds() < 60
+    ]
 
 
 def decision(c, temp, forecast, wet):

@@ -21,6 +21,7 @@ from .logic import (
     decision,
     plan,
     next_run,
+    due_slots,
 )
 
 DOMAIN = "casa_irrigation"
@@ -56,7 +57,7 @@ async def async_setup_entry(hass, entry):
         "casa-irrigation-panel",
         sidebar_title="Rain Bird zónavezérlés",
         sidebar_icon="mdi:sprinkler-variant",
-        module_url="/casa-irrigation-assets/panel.js?v=0.1.5",
+        module_url="/casa-irrigation-assets/panel.js?v=0.1.6",
         require_admin=True,
     )
     hass.data[DOMAIN] = ctl
@@ -125,6 +126,14 @@ class Controller:
             cfg=defaults(self.ids), last="", history=[], pending=None, rev=0
         )
         self.c = checked(self.db["cfg"], self.ids)
+        if isinstance(self.db["last"], str):
+            # Preserve the old single-cycle marker for the original slot only.
+            slot = (
+                "evening"
+                if not self.c["sun"] and self.c["time"] >= "12:00"
+                else "morning"
+            )
+            self.db["last"] = {slot: self.db["last"]}
         if self.db["pending"]:
             self.c["mode"] = "winter"
             self.active = self.db["pending"]
@@ -362,6 +371,8 @@ class Controller:
         if op == "names":
             return await self.read_names()
         if op == "save":
+            if "week" not in data["cfg"]:
+                raise ValueError("Frissítsd az oldalt a heti időzítés betöltéséhez.")
             c = checked(data["cfg"], self.ids)
             if c["sensor"] and not c["sensor"].startswith("binary_sensor."):
                 raise ValueError("Hibás esőérzékelő")
@@ -477,6 +488,20 @@ class Controller:
                     self.active = self.db["pending"] = None
                     await self.record("A zóna kikapcsolt állapotot jelez")
                 return
+            if self.rise is None or now > self.rise + timedelta(minutes=1):
+                self.rise = self.sun()
+            slots = (
+                due_slots(self.c, now, self.rise, self.db["last"])
+                if self.c["mode"] != "winter"
+                else []
+            )
+            if slots:
+                for slot in slots:
+                    self.db["last"][slot] = now.date().isoformat()
+                await self.store.async_save(self.db)
+                if self.active or self.queue:
+                    await self.record("Időzítés kihagyva • már fut egy öntözési ciklus")
+                    slots = []
             if self.active or self.queue:
                 if (
                     not self.active
@@ -487,26 +512,10 @@ class Controller:
                 await self.advance()
                 if self.active or self.queue:
                     return
-            if not self.updated or now - self.updated > timedelta(
+            if slots:
+                await self.refresh()
+                await self.begin(self.c["mode"] == "test")
+            elif not self.updated or now - self.updated > timedelta(
                 minutes=25 if self.fc else 5
             ):
                 await self.refresh()
-            if self.rise is None or now > self.rise + timedelta(minutes=1):
-                self.rise = self.sun()
-            match = (
-                (self.rise and 0 <= (now - self.rise).total_seconds() < 60)
-                if self.c["sun"]
-                else now.strftime("%H:%M") == self.c["time"]
-            )
-            today = now.date().isoformat()
-            if (
-                match
-                and now.weekday() in self.c["days"]
-                and self.db["last"] != today
-                and not self.queue
-                and self.c["mode"] != "winter"
-            ):
-                self.db["last"] = today
-                await self.store.async_save(self.db)
-                await self.refresh()
-                await self.begin(self.c["mode"] == "test")

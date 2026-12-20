@@ -1,6 +1,6 @@
 # Rain Bird zónavezérlés
 
-Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.1.5 tesztverzió.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
+Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.1.6 tesztverzió.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
 
 ## Telepítés
 
@@ -19,7 +19,7 @@ A beállítási ablak magyar zónaszámokat és az elérhető egyedi neveket mut
 Az Otthon lapon a Próbaszámítás téli zár mellett is használható. A Naplóban látható a számítás vagy a kihagyás oka. A Beállítások alatt a Szimuláció a heti programot is naplózza szelepindítás nélkül. Módosítás után nyomd meg a Mentés gombot. A beállítás és az utolsó 1000 esemény a HA helyi tárhelyén marad. Az integráció eltávolítása törli ezeket.
 
 - Zónák – sorrend, 1–60 perc, egyéni korrekció, opcionális egész liter/perc. Nulla esetén ismeretlen vízhozam.
-- Időzítés – kijelölt napokon egyszer, helyi időben vagy a sun.sun következő napkeltéjekor. Napkelte módban csak a következő ismert napkelte látszik. Elmaradt programot nem pótol. A kézi indítás külön ciklus.
+- Időzítés – minden napra két külön kapcsolható időpont. A reggeli kör napkeltekor is indítható. Az esti kapcsoló önálló, a 20:00 szerkeszthető alapérték. A régi program déltől az esti, egyébként a reggeli helyre kerül. Mindkét kör az engedélyezett zónákat járja végig. Az ütköző vagy kihagyott indításokat a rendszer nem pótolja. A következő időpont számításánál csak az első ismert napkelte áll rendelkezésre. A kézi indítás külön ciklus.
 - Időjárás – a mai napi előrejelzés minimuma, maximuma, csapadéka és az aktuális hőmérséklet szükséges °C és mm egységekben (a hüvelykben kapott csapadékot a panel átszámítja). Hiányos adatoknál nincs indítás. Az esőhatár előrejelzésre vonatkozik. Opcionális bináris érzékelőnél az on vagy ismeretlen állapot tilt. A korrekció kikapcsolása nem oldja fel a tiltásokat.
 - Napló – a havi adatok az elindított zónák tervezett időtartamából készülnek. A tényleges vízhozamot és a megszakításokat nem mérik. A próba nem számít bele.
 - Értesítés – opcionális mobile_app szolgáltatás. A küldés a mentett naplóeseményekhez kapcsolódik.

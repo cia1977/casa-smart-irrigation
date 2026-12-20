@@ -91,3 +91,48 @@ class Labels(unittest.TestCase):
             clean_event("Próba • Rain Bird Sprinkler 2 / switch.rain_bird_sprinkler_3"),
             "Próba • 2. zóna / 3. zóna",
         )
+
+
+class Weekly(unittest.TestCase):
+    def test_legacy(self):
+        for when, sunrise, slot in [
+            ("07:10", False, "morning"),
+            ("19:45", False, "evening"),
+            ("19:45", True, "morning"),
+        ]:
+            c = checked(
+                dict(defaults(["a"]), days=[0, 6], time=when, sun=sunrise), ["a"]
+            )
+            self.assertEqual([i for i, r in enumerate(c["week"]) if r[slot]], [0, 6])
+            self.assertEqual(sum(r["morning"] + r["evening"] for r in c["week"]), 2)
+            self.assertEqual(c["week"][0]["dawn"], sunrise)
+
+    def test_seven_days(self):
+        from logic import due_slots
+
+        c = checked(defaults(["a"]), ["a"])
+        last = {}
+        for i, row in enumerate(c["week"]):
+            row.update(morning=True, evening=True, am=f"05:0{i}", pm=f"20:0{i}")
+        for i in range(7):
+            for slot, h in [("morning", 5), ("evening", 20)]:
+                now = datetime(2027, 1, 4 + i, h, i, 5)
+                self.assertEqual(due_slots(c, now, None, last), [slot])
+                last[slot] = now.date().isoformat()
+                self.assertEqual(due_slots(c, now, None, last), [])
+                if slot == "morning":
+                    self.assertEqual(
+                        next_run(c, now, None, last), now.replace(hour=20, second=0)
+                    )
+
+    def test_dawn_and_evening(self):
+        from logic import due_slots
+
+        c = checked(defaults(["a"]), ["a"])
+        c["week"][0].update(morning=True, dawn=True, evening=True)
+        rise = datetime(2027, 1, 4, 7, 10, 50)
+        self.assertEqual(due_slots(c, rise, rise, {}), ["morning"])
+        self.assertEqual(due_slots(c, datetime(2027, 1, 4, 20), None, {}), ["evening"])
+        c["week"][0].update(dawn=False, pm="05:00")
+        with self.assertRaises(ValueError):
+            checked(c, ["a"])

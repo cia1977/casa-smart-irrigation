@@ -2,7 +2,7 @@ name: Rain Bird release
 on:
   push:
     branches: [main]
-    paths: ['notes/0.1.5.md']
+    paths: ['notes/0.1.6.md']
   workflow_dispatch:
 permissions:
   contents: write

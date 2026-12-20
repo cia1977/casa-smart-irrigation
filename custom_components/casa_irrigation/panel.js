@@ -175,15 +175,37 @@ class Panel extends HTMLElement {
           })
           .join("")}</div>`;
       },
-      () =>
-        card(
-          "Öntözési napok",
-          `<div class="dots">${["H", "K", "Sze", "Cs", "P", "Szo", "V"].map((d, i) => `<button class="${c.days.includes(i) ? "on" : ""}" data-day="${i}">${d}</button>`).join("")}</div>${check("sun", "Indulás napkeltekor")}<label>Fix időpont napkelte helyett<input data-k="time" type="time" value="${esc(c.time)}"></label>${num("pause", "Szünet két zóna között (mp)", 10, 600)}<p>Naponta egy automatikus ciklus. Üres naplista esetén nincs automatikus indítás.</p>`,
-        ) +
-        card(
-          "Mentett program",
-          `<h3>${time(s.next)}</h3>${s.cfg.mode === "winter" ? "Téli zár aktív." : s.cfg.sun ? "Csak a következő ismert napkelte látszik." : modes[s.cfg.mode]}`,
-        ),
+      () => {
+        const weekdays = [
+          "Hétfő",
+          "Kedd",
+          "Szerda",
+          "Csütörtök",
+          "Péntek",
+          "Szombat",
+          "Vasárnap",
+        ];
+        const slot = (row, i, am) => {
+          const on = am ? "morning" : "evening",
+            key = am ? "am" : "pm",
+            label = weekdays[i] + (am ? " reggel" : " este");
+          const toggle = (field, title) =>
+            `<input type="checkbox" role="switch" aria-label="${title}" data-k="week.${i}.${field}" ${row[field] ? "checked" : ""}>`;
+          return `<div class="slot">${toggle(on, label)}
+          ${am && row.dawn ? '<span class="sunrise">Napkelte</span>' : `<input type="time" lang="hu-HU" required aria-label="${label} időpontja" data-k="week.${i}.${key}" value="${esc(row[key])}" ${row[on] ? "" : "disabled"}>`}
+          ${am ? `<button data-dawn="${i}" aria-label="${weekdays[i]} napkeltekor" aria-pressed="${row.dawn}" title="Napkelte vagy megadott idő">${row.dawn ? "Fix idő" : "Napkelte"}</button>` : ""}</div>`;
+        };
+        return (
+          card(
+            "Heti öntözési program",
+            `<div class="schedule">
+          <div class="dayrow captions"><span>Nap</span><span>Reggel</span><span>Este</span></div>
+          ${c.week.map((row, i) => `<div class="dayrow"><span class="weekday">${weekdays[i]}</span>${slot(row, i, true)}${slot(row, i, false)}</div>`).join("")}</div>
+          <p>Mindkét indítás a teljes engedélyezett zónasort futtatja. Ha még tart az előző öntözés, a következő kimarad.</p>`,
+          ) +
+          `<div class="grid timing">${card("Zónaváltás", num("pause", "Szünet (mp)", 10, 600))}${card("Mentett program", `<h3>${s.cfg.mode === "winter" ? "Téli szünet" : s.next ? time(s.next) : "Nincs ismert időpont"}</h3><p>${modes[s.cfg.mode]}</p>`)}${card("Heti indítások",`<h3>${c.week.filter(x=>x.morning).length} reggeli · ${c.week.filter(x=>x.evening).length} esti</h3><p>Az időjárási szabályok mindkét indításra érvényesek.</p>`)}</div>`
+        );
+      },
       () =>
         `<div class="grid">${metric("Mai minimum", s.forecast.templow, "°C") + metric("Mai maximum", s.forecast.temperature, "°C")}</div>` +
         card(
@@ -247,11 +269,11 @@ class Panel extends HTMLElement {
         ) +
         card(
           "Rain Bird zónavezérlés",
-          '<div class="row">Rain Bird <b>v0.1.5</b></div>',
+          '<div class="row">Rain Bird <b>v0.1.6</b></div>',
         ),
     ];
     const scroll = r.querySelector("main")?.scrollTop || 0;
-    r.innerHTML = `<style>:host{display:block;height:100dvh;overflow:auto;background:radial-gradient(ellipse at 75% 0,#103338,transparent 55%),#080f1c;color:#f0f7ff;font:15px/1.5 system-ui;--mint:#44ebbc;color-scheme:dark}*{box-sizing:border-box}main,nav,.tools{margin:auto;max-width:820px}main{padding:22px 16px 180px}header,.row,.dots,nav,.tools{display:flex;align-items:center;gap:10px}header{margin-bottom:24px}header button{background:none;color:white;padding:2px;font-size:22px}h1,h2,h3{margin:4px 0;line-height:1.2}h1{font-size:clamp(18px,4vw,27px)}h2{font-size:28px}b{margin-left:auto;background:#103831;color:var(--mint);padding:6px 10px;border-radius:20px;font-size:12px}small{display:block;text-transform:uppercase;letter-spacing:1.6px;color:#a6bad1;font:600 11px/1.5 system-ui;margin-bottom:9px}header small{color:var(--mint);margin:0}section{border:1px solid #263648;background:#141e30;padding:18px;border-radius:21px;min-width:0;overflow-wrap:anywhere}.hero{background:radial-gradient(circle at 95% -10%,#146660,transparent 60%),#102531;border-color:#235654}.content,.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:13px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}strong{font-size:clamp(25px,6vw,41px);font-variant-numeric:tabular-nums}em,p{font-style:normal;color:#a7bbce;font-size:14px}em{color:#69d7ee;margin-right:6px}.dots{gap:6px;flex-wrap:wrap}.dots button{flex:1;padding:2px;min-width:28px;background:#23334a;color:#c3d6e5}.dots .on,button{background:var(--mint);color:#082522}.warn,.dots .unavailable,.dots .unknown{color:#ffb59e}button,input,select{min-height:42px;border:0;border-radius:12px;font:600 14px system-ui;cursor:pointer;padding:9px 13px;max-width:100%}button:disabled{opacity:.45;cursor:default}button+button{margin-left:3px}input,select{background:#0b1524;color:white;border:1px solid #334661;display:block;width:100%;margin-top:5px}input[type=checkbox]{display:inline-block;width:19px;min-height:19px;vertical-align:middle;margin:0 7px 0 0;accent-color:var(--mint)}label{display:block;margin:12px 0;color:#ccdeea;font-size:14px}article{padding:12px 0;border-top:1px solid #293445}footer{position:fixed;inset:auto 0 0;background:#101a29fa;border-top:1px solid #2b3b4e;padding-bottom:env(safe-area-inset-bottom)}nav{gap:0}nav button{background:none;color:#95aac1;padding:9px 0 14px;font-size:clamp(10px,2.55vw,13px);flex:1;margin:0;border-radius:0;border-top:2px solid transparent}svg{display:block;margin:0 auto 5px;width:23px}.chosen{color:var(--mint);border-color:currentColor}.tools{justify-content:space-between;padding:9px 15px}.stop{background:#41242e;color:#ffb4af}@media(min-width:700px){section{padding:23px}}@media(max-width:420px){section{padding:14px}small{letter-spacing:1px}.dots{gap:3px}.dots button{margin:0}main{padding-inline:11px}}:host{container-type:inline-size}
+    r.innerHTML = `<style>:host{display:block;height:100dvh;overflow:auto;background:transparent;color:#f1f5fb;font:15px/1.5 system-ui;--mint:#44ebbc;color-scheme:dark}*{box-sizing:border-box}main,nav,.tools{margin:auto;max-width:820px}main{padding:22px 16px 180px}header,.row,.dots,nav,.tools{display:flex;align-items:center;gap:10px}header{margin-bottom:24px}header button{background:none;color:white;padding:2px;font-size:22px}h1,h2,h3{margin:4px 0;line-height:1.2}h1{font-size:clamp(18px,4vw,27px)}h2{font-size:28px}b{margin-left:auto;background:#103831;color:var(--mint);padding:6px 10px;border-radius:20px;font-size:12px}small{display:block;text-transform:uppercase;letter-spacing:1.6px;color:#a6bad1;font:600 11px/1.5 system-ui;margin-bottom:9px}header small{color:var(--mint);margin:0}section{border:1px solid #263648;background:#141e30;padding:18px;border-radius:21px;min-width:0;overflow-wrap:anywhere}.hero{background:radial-gradient(circle at 95% -10%,#146660,transparent 60%),#102531;border-color:#235654}.content,.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:13px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}strong{font-size:clamp(25px,6vw,41px);font-variant-numeric:tabular-nums}em,p{font-style:normal;color:#a7bbce;font-size:14px}em{color:#69d7ee;margin-right:6px}.dots{gap:6px;flex-wrap:wrap}.dots button{flex:1;padding:2px;min-width:28px;background:#23334a;color:#c3d6e5}.dots .on,button{background:var(--mint);color:#082522}.warn,.dots .unavailable,.dots .unknown{color:#ffb59e}button,input,select{min-height:42px;border:0;border-radius:12px;font:600 14px system-ui;cursor:pointer;padding:9px 13px;max-width:100%}button:disabled{opacity:.45;cursor:default}button+button{margin-left:3px}input,select{background:#0b1524;color:white;border:1px solid #334661;display:block;width:100%;margin-top:5px}input[type=checkbox]{display:inline-block;width:19px;min-height:19px;vertical-align:middle;margin:0 7px 0 0;accent-color:var(--mint)}label{display:block;margin:12px 0;color:#ccdeea;font-size:14px}article{padding:12px 0;border-top:1px solid #293445}footer{position:fixed;inset:auto 0 0;background:#101a29fa;border-top:1px solid #2b3b4e;padding-bottom:env(safe-area-inset-bottom)}nav{gap:0}nav button{background:none;color:#95aac1;padding:9px 0 14px;font-size:clamp(10px,2.55vw,13px);flex:1;margin:0;border-radius:0;border-top:2px solid transparent}svg{display:block;margin:0 auto 5px;width:23px}.chosen{color:var(--mint);border-color:currentColor}.tools{justify-content:space-between;padding:9px 15px}.stop{background:#41242e;color:#ffb4af}@media(min-width:700px){section{padding:23px}}@media(max-width:420px){section{padding:14px}small{letter-spacing:1px}.dots{gap:3px}.dots button{margin:0}main{padding-inline:11px}}:host{container-type:inline-size}
 #wrap{height:100%;display:flex;flex-direction:column}
 main{width:100%;flex:1;min-height:0;overflow-y:auto;padding-bottom:24px;max-width:1000px;scroll-padding-bottom:16px}
 footer{position:static;flex:none}
@@ -288,9 +310,60 @@ footer{position:static;flex:none}
 .order .zrow{padding:6px 12px;min-height:62px}
 .arrows{gap:4px}.arrows button{font-size:20px;padding:4px;width:40px;margin:0}
 @container(max-width:740px){.zoneList{grid-template-columns:minmax(0,1fr);gap:8px}.zrow{padding:12px;gap:9px;min-height:66px}.zt{font-size:15px}.zm{font-size:13px}.zn{width:35px;height:35px;font-size:14px}.zbar{gap:12px;flex-wrap:wrap}.zbar strong{font-size:16px}.zbar span{font-size:11px}.zbar button{font-size:12px;padding:7px}.order .zm{display:none}.zbar{margin-bottom:0}.zrow svg{width:15px}}
-</style><div id="wrap"><main><header><button data-a="menu" aria-label="Menü">☰</button><img width="38" height="38" alt="" src="/casa-irrigation-assets/icon.png?v=0.1.5"><div><small>${this.h.demo ? "DEMÓ" : "v0.1.5"}</small><h1>${t ? tabs[t] : "Rain Bird zónavezérlés"}</h1></div><b>${modes[s.cfg.mode]}</b></header>
+section,.hero,.zone{background:linear-gradient(125deg,#1b293d,#131e30);border-color:#304057}
+.dayrow{display:grid;grid-template-columns:1fr 2.2fr 1.5fr;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid #304057}
+.weekday{font-weight:600}.captions{color:#b9c9de;font-size:13px}
+.slot{display:flex;align-items:center;gap:10px;min-width:0}
+.slot input[type=checkbox]{appearance:none;flex:none;width:38px;height:23px;border:0;margin:0;padding:3px;border-radius:20px;background:#425469}
+.slot input[type=checkbox]:before{display:block;content:"";background:white;border-radius:50%;width:17px;height:17px}
+.slot input[type=checkbox]:checked{background:#11896e}
+.slot input[type=checkbox]:checked:before{transform:translateX(15px)}
+.slot input[type=time],.sunrise{width:120px;min-width:0;margin:0;min-height:39px;font-size:16px;padding:6px 9px}
+.slot input:disabled,.slot:has(input:not(:checked)[type=checkbox]) .sunrise{opacity:.52}
+.slot button{color:#c3d6e5;background:#293b52;min-height:36px;font-size:12px;padding:7px 10px}
+.sunrise{color:#ffd58b;font-weight:600}
+@container(max-width:680px){
+.dayrow{grid-template-columns:1fr 1fr;gap:8px;align-items:start;padding:12px 0}
+.weekday{grid-column:span 2}.captions span:first-child{display:none}
+.captions{position:sticky;top:0;background:#19273b;z-index:1}
+.slot{display:grid;grid-template-columns:36px minmax(0,1fr);gap:5px}
+.slot input[type=time],.sunrise{width:100%;font-size:14px;padding:6px 2px}
+.slot button{grid-column:2;padding:4px;min-height:30px}
+.timing{grid-template-columns:1fr}
+}
+@container(min-width:1050px){
+ main,.tools,nav{max-width: min(95%,1920px)}
+ .content{gap:20px}
+ .page0,.page3,.page5{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .page0 .hero{grid-column:2;grid-row:1/3}
+ .page0 .hero, .page0>section:last-child{display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+ .page0 .hero h2{font-size:36px}
+ .page0 strong{font-size:48px}
+ .page0>section:nth-child(4){grid-column:2;grid-row:3}
+ .page0>section:last-child{grid-column:1/-1}
+ .page2{grid-template-columns:minmax(0,2fr) minmax(280px,1fr);align-items:start}
+ .timing{grid-template-columns:1fr;gap:16px}
+ .timing>section:nth-child(2){grid-row:1}
+ .dayrow{padding:12px 0}
+ .page3>section:last-child{grid-column:1/-1}
+ .page4{grid-template-columns:1fr 2fr;align-items:start}
+ .page4>section{grid-column:2;grid-row:1/3}
+ .page4>p{margin:0}
+ .page4{grid-template-rows:auto 1fr}
+ .page5{align-items:start}
+ .zoneList{gap:18px}
+ .zrow{padding:26px}
+ .zt{font-size:19px}
+}
+@container(min-width:1650px){
+ .zoneList:not(.order){grid-template-columns:repeat(4,minmax(0,1fr))}
+ .zoneList:not(.order) .zrow{padding:24px 16px;gap:10px}
+ .page0,.page2{column-gap:24px}
+ .dayrow{padding:15px 0}
+}
+</style><div id="wrap"><main><header><button data-a="menu" aria-label="Menü">☰</button><img width="38" height="38" alt="" src="/casa-irrigation-assets/icon.png?v=0.1.6"><div><small>${this.h.demo ? "DEMÓ" : "v0.1.6"}</small><h1>${t ? tabs[t] : "Rain Bird zónavezérlés"}</h1></div><b>${modes[s.cfg.mode]}</b></header>
  ${Object.values(a).some((v) => !["on", "off"].includes(v)) ? '<p class="warn">Van elérhetetlen zóna. Indítás tiltva.</p>' : ""}
- <div class="content">${sections[t]()}</div></main>
+ <div class="content page${t}">${sections[t]()}</div></main>
  <footer><div class="tools"><button data-a="stop" class="stop">■ Leállítás és zár</button><button data-a="save" ${this.dirty ? "" : "disabled"}>Mentés</button></div><nav>${tabs.map((x, i) => `<button data-tab="${i}" class="${i === t ? "chosen" : ""}">${icon(i)}${x}</button>`).join("")}</nav></footer></div>`;
     r.querySelector("main").scrollTop = scroll;
     this.clock();
@@ -304,7 +377,15 @@ footer{position:static;flex:none}
           : el.type === "number"
             ? el.valueAsNumber
             : el.value;
-      if (k.includes(".")) {
+      if (k.startsWith("week.")) {
+        const [, i, field] = k.split(".");
+        c.week[i][field] = v;
+        if (el.type === "checkbox") {
+          this.dirty = true;
+          this.render();
+          return;
+        }
+      } else if (k.includes(".")) {
         let [i, key] = k.split(".");
         z[i][key] = v;
         if (key === "enabled") {
@@ -326,7 +407,7 @@ footer{position:static;flex:none}
     r.querySelector("#wrap").onclick = (e) => {
       const el = e.target.closest("button");
       if (!el) return;
-      const { tab, day, a, run } = el.dataset;
+      const { tab, dawn, a, run } = el.dataset;
       if (a === "menu")
         return this.dispatchEvent(
           new CustomEvent("hass-toggle-menu", {
@@ -341,11 +422,8 @@ footer{position:static;flex:none}
         r.querySelector("main").scrollTop = 0;
         return;
       }
-      if (day != null) {
-        let d = +day;
-        c.days = c.days.includes(d)
-          ? c.days.filter((n) => n !== d)
-          : c.days.concat(d);
+      if (dawn != null) {
+        c.week[dawn].dawn = !c.week[dawn].dawn;
         this.dirty = true;
         this.render();
         return;
@@ -374,6 +452,22 @@ footer{position:static;flex:none}
         return;
       }
       if (a === "save") {
+        for (const [i, row] of c.week.entries()) {
+          if (
+            !row.am ||
+            !row.pm ||
+            (row.morning && row.evening && !row.dawn && row.pm <= row.am)
+          ) {
+            this.tab = 2;
+            this.render();
+            const rday = r.querySelectorAll(".dayrow")[i + 1];
+            rday.scrollIntoView({ block: "center" });
+            return alert(
+              rday.querySelector(".weekday").textContent +
+                " – Adj meg érvényes időpontokat. Az esti indítás legyen később a reggelinél.",
+            );
+          }
+        }
         const bad = z.find(
           (x) =>
             !Number.isInteger(x.minutes) ||
