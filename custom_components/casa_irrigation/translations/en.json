@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Casa Smart Irrigation",
+        "description": "Select all zones of one Rain Bird controller. Winter lock is on by default.",
+        "data": { "zones": "Rain Bird zones", "weather": "Weather" }
+      }
+    },
+    "error": { "controller": "Select enabled zones from one controller." },
+    "abort": { "single_instance_allowed": "Already configured." }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "domain": "casa_irrigation",
+  "name": "Casa Smart Irrigation",
+  "codeowners": ["@cia1977"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
+  "after_dependencies": ["rainbird", "weather"],
+  "documentation": "https://github.com/cia1977/casa-smart-irrigation",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/cia1977/casa-smart-irrigation/issues",
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

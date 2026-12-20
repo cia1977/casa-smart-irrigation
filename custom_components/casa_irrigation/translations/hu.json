@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Öntözésvezérlés",
+        "description": "Válaszd ki egy Rain Bird vezérlő összes zónáját. A rendszer téli zárral indul.",
+        "data": { "zones": "Rain Bird zónák", "weather": "Időjárás" }
+      }
+    },
+    "error": { "controller": "Egyetlen vezérlő aktív zónáit válaszd ki." },
+    "abort": { "single_instance_allowed": "A rendszer már be van állítva." }
+  }
+}
