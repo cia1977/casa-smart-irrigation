@@ -41,7 +41,7 @@ async def async_setup_entry(hass, entry):
         "casa-irrigation-panel",
         sidebar_title="Rain Bird zónavezérlés",
         sidebar_icon="mdi:sprinkler-variant",
-        module_url="/casa-irrigation-assets/panel.js?v=0.1.1",
+        module_url="/casa-irrigation-assets/panel.js?v=0.1.2",
         require_admin=True,
     )
     hass.data[DOMAIN] = ctl
@@ -100,6 +100,7 @@ class Controller:
         self.queue = []
         self.active = None
         self.due = None
+        self.fc_unit = None
         self.fc = {}
         self.updated = None
         self.rise = None
@@ -172,14 +173,37 @@ class Controller:
         e = er.async_get(self.h).async_get(i)
         return e and e.platform == "rainbird" and not e.disabled
 
+    def rain_unit(self):
+        unit = self.attrs(self.weather).get("precipitation_unit")
+        if not unit:
+            entry = er.async_get(self.h).async_get(self.weather)
+            if entry and entry.capabilities:
+                unit = entry.capabilities.get("precipitation_unit")
+        return unit
+
     def decide(self):
         a = self.attrs(self.weather)
-        if (
-            self.state(self.weather) in ("unknown", "unavailable")
-            or a.get("temperature_unit") != "°C"
-            or a.get("precipitation_unit") != "mm"
-        ):
-            return 0, "Időjárás szükséges °C és mm egységekben"
+        state = self.state(self.weather)
+        if state in ("unknown", "unavailable"):
+            return (
+                0,
+                f"Az időjárás állapota {'ismeretlen' if state == 'unknown' else 'nem elérhető'} ({self.weather})",
+            )
+        if a.get("temperature_unit") != "°C":
+            return (
+                0,
+                f"Hőmérséklet egysége: {a.get('temperature_unit') or 'hiányzik'}. °C szükséges.",
+            )
+        if self.rain_unit() not in ("mm", "in"):
+            return (
+                0,
+                f"Csapadék egysége: {self.rain_unit() or 'hiányzik'}. Az öntözés tiltva.",
+            )
+        if self.fc and self.rain_unit() != self.fc_unit:
+            return (
+                0,
+                "Megváltozott a csapadék egysége. Frissítsd az előrejelzést próbával.",
+            )
         now = dt.now()
         if (
             not self.updated
@@ -196,6 +220,7 @@ class Controller:
 
     async def refresh(self):
         now = dt.now()
+        self.fc_unit = None
         self.fc = {}
         self.updated = now
         try:
@@ -212,7 +237,14 @@ class Controller:
                     dt.as_local(dt.parse_datetime(item["datetime"])).date()
                     == now.date()
                 ):
-                    self.fc = item
+                    unit = self.rain_unit()
+                    values = dict(item)
+                    if unit not in ("mm", "in"):
+                        values.pop("precipitation", None)
+                    elif unit == "in" and values.get("precipitation") is not None:
+                        values["precipitation"] = float(values["precipitation"]) * 25.4
+                    self.fc_unit = unit
+                    self.fc = values
                     break
         except Exception:
             LOG.debug("Forecast unavailable", exc_info=True)
@@ -221,7 +253,7 @@ class Controller:
         if (
             isinstance(mm, (float, int))
             and 0 <= mm < 5000
-            and self.attrs(self.weather).get("precipitation_unit") == "mm"
+            and self.fc_unit in ("mm", "in")
         ):
             archive = self.db.setdefault("rain_log", {})
             key = now.date().isoformat()
@@ -241,7 +273,8 @@ class Controller:
             now=now.isoformat(),
             temp=a.get("temperature") if a.get("temperature_unit") == "°C" else None,
             humidity=a.get("humidity"),
-            forecast=self.fc,
+            forecast=self.fc if self.fc_unit == self.rain_unit() else {},
+            weather_info=f"{self.weather} · {self.state(self.weather)} · {a.get('temperature_unit') or '–'} · {self.rain_unit() or '–'}",
             decision=self.decide(),
             active=self.active,
             busy=bool(self.queue or self.active),

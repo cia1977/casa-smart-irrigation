@@ -1,6 +1,6 @@
 # Rain Bird zónavezérlés
 
-Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.1.1 tesztverzió.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
+Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.1.2 tesztverzió.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
 
 ## Telepítés
 
@@ -20,7 +20,7 @@ Az Otthon lapon a Próbaszámítás téli zár mellett is használható. A Napl�
 
 - Zónák – sorrend, 1–60 perc, egyéni korrekció, opcionális egész liter/perc. Nulla esetén ismeretlen vízhozam.
 - Időzítés – kijelölt napokon egyszer, helyi időben vagy a sun.sun következő napkeltéjekor. Napkelte módban csak a következő ismert napkelte látszik. Elmaradt programot nem pótol. A kézi indítás külön ciklus.
-- Időjárás – a mai napi előrejelzés minimuma, maximuma, csapadéka és az aktuális hőmérséklet szükséges °C és mm egységekben. Hiányos adatoknál nincs indítás. Az esőhatár előrejelzésre vonatkozik. Opcionális bináris érzékelőnél az on vagy ismeretlen állapot tilt. A korrekció kikapcsolása nem oldja fel a tiltásokat.
+- Időjárás – a mai napi előrejelzés minimuma, maximuma, csapadéka és az aktuális hőmérséklet szükséges °C és mm egységekben (a hüvelykben kapott csapadékot a panel átszámítja). Hiányos adatoknál nincs indítás. Az esőhatár előrejelzésre vonatkozik. Opcionális bináris érzékelőnél az on vagy ismeretlen állapot tilt. A korrekció kikapcsolása nem oldja fel a tiltásokat.
 - Napló – a havi adatok az elindított zónák tervezett időtartamából készülnek. A tényleges vízhozamot és a megszakításokat nem mérik. A próba nem számít bele.
 - Értesítés – opcionális mobile_app szolgáltatás. A küldés a mentett naplóeseményekhez kapcsolódik.
 
