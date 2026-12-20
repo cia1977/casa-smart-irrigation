@@ -23,6 +23,11 @@ async def async_setup(hass, config):
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(
+                "/casa-irrigation-assets/icon.png",
+                str(Path(__file__).with_name("brand") / "icon.png"),
+                True,
+            ),
+            StaticPathConfig(
                 "/casa-irrigation-assets/panel.js",
                 str(Path(__file__).with_name("panel.js")),
                 False,
@@ -41,7 +46,7 @@ async def async_setup_entry(hass, entry):
         "casa-irrigation-panel",
         sidebar_title="Rain Bird zónavezérlés",
         sidebar_icon="mdi:sprinkler-variant",
-        module_url="/casa-irrigation-assets/panel.js?v=0.1.2",
+        module_url="/casa-irrigation-assets/panel.js?v=0.1.3",
         require_admin=True,
     )
     hass.data[DOMAIN] = ctl

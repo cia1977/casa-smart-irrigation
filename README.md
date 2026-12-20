@@ -1,6 +1,6 @@
 # Rain Bird zónavezérlés
 
-Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.1.2 tesztverzió.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
+Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.1.3 tesztverzió.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
 
 ## Telepítés
 
@@ -12,7 +12,7 @@ Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home As
 
 ## Zónanevek
 
-A beállítási ablak a Home Assistant eredeti kapcsolóneveit mutatja. A panel induláskor a Casa Smart és az alapértelmezett műszerfal kártyáiban keres azonos entitásazonosítóhoz rendelt egyszerű neveket. A Zónák → Nevek keresése gombbal újraolvashatod őket. Ellentmondó nevek és sablonok esetén a legutóbbi egyértelmű név vagy az entitás neve marad. A Saját név mező elsőbbséget élvez. A Mentés gomb helyben tárolja a változtatásokat. Az eredeti kapcsolók neve változatlan.
+A beállítási ablak a Home Assistant eredeti kapcsolóneveit mutatja. A panel induláskor a kijelölt és az alapértelmezett műszerfal kártyáiban keres azonos entitásazonosítóhoz rendelt egyszerű neveket. A Zónák → Nevek keresése gombbal újraolvashatod őket. Ellentmondó nevek és sablonok esetén a legutóbbi egyértelmű név vagy az entitás neve marad. A Saját név mező elsőbbséget élvez. A Mentés gomb helyben tárolja a változtatásokat. Az eredeti kapcsolók neve változatlan.
 
 ## Első próba
 
@@ -26,9 +26,9 @@ Az Otthon lapon a Próbaszámítás téli zár mellett is használható. A Napl�
 
 ## Éles használat előtt
 
-Kapcsold ki a Rain Bird saját időzítéseit és a párhuzamos automatizálásokat. A Casa téli zárja nem akadályozza meg az Apple Otthon, a gyári alkalmazás vagy más HA-művelet közvetlen indítását. Ne használj egyidejű vezérlést. A Leállítás és zár gomb a vezérlő aktív öntözését is megállíthatja. Hálózati kiesésnél ellenőrizd helyben a szelepeket.
+Kapcsold ki a Rain Bird saját időzítéseit és a párhuzamos automatizálásokat. A panel téli zárja nem akadályozza meg az Apple Otthon, a gyári alkalmazás vagy más HA-művelet közvetlen indítását. Ne használj egyidejű vezérlést. A Leállítás és zár gomb a vezérlő aktív öntözését is megállíthatja. Hálózati kiesésnél ellenőrizd helyben a szelepeket.
 
-A téli zár feloldását csak üzembe helyezett rendszeren végezd. Először egyetlen zónát próbálj ki felügyelettel, egy percre, korrekció nélkül. Az Éles mód mentése külön megerősítést kér és újraindítás után is megmarad. Minden indítás időkorlátos Rain Bird parancs. Megszakított saját ciklus után a Casa téli zárra vált és leállítást kér. A zónák között ellenőrzi a kapcsolóállapotot. Ha a visszajelzés késik vagy hibás, a ciklus megszakadhat. A felület nem helyettesít fizikai vészleállítót.
+A téli zár feloldását csak üzembe helyezett rendszeren végezd. Először egyetlen zónát próbálj ki felügyelettel, egy percre, korrekció nélkül. Az Éles mód mentése külön megerősítést kér és újraindítás után is megmarad. Minden indítás időkorlátos Rain Bird parancs. Megszakított saját ciklus után a vezérlés téli zárra vált és leállítást kér. A zónák között ellenőrzi a kapcsolóállapotot. Ha a visszajelzés késik vagy hibás, a ciklus megszakadhat. A felület nem helyettesít fizikai vészleállítót.
 
 ## Fejlesztés
 

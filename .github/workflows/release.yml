@@ -1,0 +1,30 @@
+name: Rain Bird release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'cia1977/casa-smart-irrigation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Publish the tested panel version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          component=custom_components/casa_irrigation
+          version=$(gh api "repos/$GITHUB_REPOSITORY/contents/$component/manifest.json?ref=$GITHUB_SHA" --jq .content | base64 -d | jq -er '.version')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Already published: $version"
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/contents/notes/$version.md?ref=$GITHUB_SHA" --jq .content | base64 -d > notes.md
+          test -s notes.md
+          gh release create "$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Rain Bird zónavezérlés $version" --notes-file notes.md
+          gh release view "$version" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,url
