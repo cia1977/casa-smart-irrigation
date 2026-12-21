@@ -1,5 +1,5 @@
 import re
-from datetime import timedelta, datetime
+from datetime import datetime, timedelta
 from math import isfinite
 
 
@@ -46,6 +46,7 @@ def checked(c, ids):
         ):
             raise ValueError("Érvénytelen zónanév")
         z["label"] = label.strip()
+        number(z.setdefault("rain_limit", 0), 0, 50)
         number(z["minutes"], 1, 60)
         number(z["flow"], 0, 500)
         if type(z["enabled"]) != bool or type(z["adjust"]) != bool:
@@ -145,19 +146,6 @@ def decision(c, temp, forecast, wet):
     ), "Öntözés engedélyezhető"
 
 
-def plan(c, factor, zone=None):
-    return [
-        (
-            z,
-            min(
-                60, max(1, round(z["minutes"] * (factor if z["adjust"] else 100) / 100))
-            ),
-        )
-        for z in c["zones"]
-        if factor and z["enabled"] and (not zone or zone == z["id"])
-    ]
-
-
 def dashboard_names(documents, ids):
     """Match literal card names only by exact switch ID, never by position."""
     candidates = {i: set() for i in ids}
@@ -222,3 +210,17 @@ def clean_event(text):
         text,
         flags=re.I,
     )
+
+
+def zone_minutes(config, zone, factor, rain):
+    """The common rain/frost interlock always takes precedence."""
+    if not factor or not zone["enabled"]:
+        return 0
+    if not zone["adjust"]:
+        return zone["minutes"]
+    limit = min(config["rain"], zone.get("rain_limit") or config["rain"])
+    if rain >= limit:
+        return 0
+    # Linear reduction, rounded once to whole controller minutes.
+    value = zone["minutes"] * factor / 100 * (1 - rain / limit)
+    return min(60, int(value + 0.5))

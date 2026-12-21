@@ -1,14 +1,22 @@
 # Rain Bird zónavezérlés
 
-Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.1.8 tesztverzió.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
+Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.2.0 tesztverzió.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
 
 ## Telepítés
 
 1. A Home Assistantban állítsd be a hivatalos [Rain Bird integrációt](https://www.home-assistant.io/integrations/rainbird/). Ellenőrizd az összes zónakapcsolót és a napi előrejelzést támogató időjárás-entitást. A tesztelt Core verzió 2026.12.3.
 2. [Tároló hozzáadása a HACS-hoz](https://my.home-assistant.io/redirect/hacs_repository/?owner=cia1977&repository=casa-smart-irrigation&category=integration) vagy HACS → ⋮ → Egyéni tárolók → https://github.com/cia1977/casa-smart-irrigation → Integration.
-3. Töltsd le a Rain Bird zónavezérlés integrációt a main ágról. Indítsd újra a Home Assistantot.
+3. Töltsd le a Rain Bird zónavezérlés integráció legújabb kiadását. Indítsd újra a Home Assistantot.
 4. Beállítások → Eszközök és szolgáltatások → Integráció hozzáadása → Rain Bird zónavezérlés. Válaszd ki ugyanannak a vezérlőnek az összes zónáját és az időjárást.
 5. Rendszergazdaként nyisd meg a **Rain Bird zónavezérlés** panelt. Ha kell, frissítsd a böngészőt. Az oldalsáv szerkesztésében húzd a Fűtési statisztika alá. Külön Lovelace-erőforrás és YAML nem szükséges.
+
+## Frissítés és időjárási szabályok
+
+A 0.2.0 telepítése után egyszer indítsd újra a Home Assistantot és töltsd újra a panelt. A beállítások mentése azonnal hat. A későbbi, csak felületet érintő változásokhoz elég a Beállítás → Felület frissítése. A kiszolgáló kódjának cseréjekor továbbra is újraindítás szükséges.
+
+Az időjáráshoz igazított zónák alapidejét a napi maximum módosítja. 20 °C alatt 50%, 20-tól 75%, 25-től 100%, 32-től 120% a szorzó. Ezt az időt a várható napi csapadék arányosan csökkenti. A saját esőhatár 0 esetén a közös határt követi, egyébként a szigorúbb érvényes. Például 28 °C-os maximum, 4 mm-es határ és 2 mm várható eső mellett 10 percből 5 perc lesz. A rendszer egész percre kerekít, fél perc alatt kihagyja a zónát. A felső korlát 60 perc. A fix idő kikapcsolja az egyedi korrekciót és saját esőhatárt.
+
+A vezérlés a zóna kikapcsolásának visszajelzése és a szünet után újra lekéri a napi előrejelzést. A helyi határt elérő zónát kihagyja. A közös tiltás megszakítja a kört. Futás közben az aktuális állapotot öt másodpercenként ellenőrzi, hosszabb öntözésnél az előrejelzést is újrakéri körülbelül ötpercenként. Az adatok frissessége a szolgáltatótól függ. A napi előrejelzés nem helyi csapadékmérés. A próbaszámítás az adott pillanat adataival számol.
 
 ## Zónanevek
 

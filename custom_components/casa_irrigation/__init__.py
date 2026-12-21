@@ -1,27 +1,30 @@
 """One Rain Bird controller. Only the server can authorize watering."""
 
 import asyncio
+import logging
 from datetime import timedelta
 from pathlib import Path
-import logging
+
 import voluptuous as vol
-from homeassistant.components import frontend, panel_custom, websocket_api as ws
+from homeassistant.components import frontend, panel_custom
+from homeassistant.components import websocket_api as ws
 from homeassistant.components.http import StaticPathConfig
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
-from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt
+
 from .logic import (
-    clean_event,
-    display_zone,
-    zone_number,
-    dashboard_names,
-    defaults,
     checked,
+    clean_event,
+    dashboard_names,
     decision,
-    plan,
-    next_run,
+    defaults,
+    display_zone,
     due_slots,
+    next_run,
+    zone_minutes,
+    zone_number,
 )
 
 DOMAIN = "casa_irrigation"
@@ -37,6 +40,11 @@ async def async_setup(hass, config):
                 "/casa-irrigation-assets/icon.png",
                 str(Path(__file__).with_name("brand") / "icon.png"),
                 True,
+            ),
+            StaticPathConfig(
+                "/casa-irrigation-assets/loader.js",
+                str(Path(__file__).with_name("loader.js")),
+                False,
             ),
             StaticPathConfig(
                 "/casa-irrigation-assets/panel.js",
@@ -57,7 +65,7 @@ async def async_setup_entry(hass, entry):
         "casa-irrigation-panel",
         sidebar_title="Rain Bird zónavezérlés",
         sidebar_icon="mdi:sprinkler-variant",
-        module_url="/casa-irrigation-assets/panel.js?v=0.1.8",
+        module_url="/casa-irrigation-assets/loader.js?v=0.2.0",
         require_admin=True,
     )
     hass.data[DOMAIN] = ctl
@@ -214,8 +222,18 @@ class Controller:
         if state in ("unknown", "unavailable"):
             return (
                 0,
-                f"Az időjárás állapota {'ismeretlen' if state == 'unknown' else 'nem elérhető'} ({self.weather})",
+                f"Az időjárás állapota {'ismeretlen' if state == 'unknown' else 'nem elérhető'}",
             )
+        if state in {
+            "rainy",
+            "pouring",
+            "lightning-rainy",
+            "hail",
+            "snowy",
+            "snowy-rainy",
+            "lightning",
+        }:
+            return 0, "Csapadék vagy zivatar van a környéken"
         if a.get("temperature_unit") != "°C":
             return (
                 0,
@@ -308,7 +326,8 @@ class Controller:
             temp=a.get("temperature") if a.get("temperature_unit") == "°C" else None,
             humidity=a.get("humidity"),
             forecast=self.fc if self.fc_unit == self.rain_unit() else {},
-            weather_info=f"{self.weather} · {self.state(self.weather)} · {a.get('temperature_unit') or '–'} · {self.rain_unit() or '–'}",
+            estimates={z["id"]: self.estimate(z) for z in self.c["zones"]},
+            upcoming=self.queue[0]["id"] if self.queue else None,
             decision=self.decide(),
             active=self.active,
             busy=bool(self.queue or self.active),
@@ -330,7 +349,8 @@ class Controller:
                 "notify", n, {"message": text, "title": "Rain Bird zónavezérlés"}
             )
 
-    async def stop(self, reason="Leállítás és téli zár"):
+    async def stop(self, reason="Leállítás és téli zár", *, weather_hold=False):
+        previous_mode = self.c["mode"]
         self.queue = []
         self.stopping = False
         self.c["mode"] = "winter"
@@ -357,6 +377,8 @@ class Controller:
                 )
                 return
         self.active = self.db["pending"] = None
+        if weather_hold and not self.closed:
+            self.c["mode"] = previous_mode
         await self.record(reason)
 
     async def action(self, op, data):
@@ -389,39 +411,60 @@ class Controller:
         await self.refresh()
         await self.begin(op == "preview", data.get("zone"))
 
+    def estimate(self, z):
+        factor, reason = self.decide()
+        if not z["enabled"]:
+            return 0, "Kikapcsolva"
+        if not factor:
+            return 0, reason
+        mm = float(self.fc["precipitation"])
+        minutes = zone_minutes(self.c, z, factor, mm)
+        if not minutes:
+            return 0, "Zóna esőhatára" if mm >= (
+                z.get("rain_limit") or self.c["rain"]
+            ) else "Túl rövid idő"
+        return minutes, "Időjárás szerint" if z["adjust"] else "Fix idő"
+
     async def begin(self, test, zone=None):
-        factor, why = self.decide()
-        rows = plan(self.c, factor, zone)
+        rows = [
+            z for z in self.c["zones"] if z["enabled"] and (not zone or zone == z["id"])
+        ]
         prefix = "Próba • " if test else ""
         if not rows:
-            return await self.record(
-                prefix + (why if not factor else "Nincs kijelölt zóna")
-            )
+            return await self.record(prefix + "Nincs kijelölt zóna")
+        factor, why = self.decide()
+        if not factor:
+            return await self.record(prefix + why)
         if test:
-            return await self.record(
-                prefix
-                + " / ".join(f"{self.zone_name(z['id'])} {m} perc" for z, m in rows)
-            )
-        if self.c["mode"] != "live" or self.closed:
+            parts = []
+            for z in rows:
+                m, reason = self.estimate(z)
+                parts.append(
+                    self.zone_name(z["id"])
+                    + " · "
+                    + (f"{m} perc" if m else "kihagyva – " + reason)
+                )
+            return await self.record(prefix + " / ".join(parts))
+        if self.c["mode"] != "live" or self.closed or self.stopping:
             return
         self.queue = rows
         self.due = dt.now()
-        await self.advance()
+        await self.advance(fresh=True)
 
-    async def advance(self):
+    async def advance(self, fresh=False):
         now = dt.now()
         if self.closed or self.stopping or self.c["mode"] != "live":
             return
-        if (
-            self.active
-            and self.updated
-            and now - self.updated > timedelta(minutes=30)
-            and self.due > now + timedelta(seconds=15)
-        ):
-            await self.refresh()
-        if not self.decide()[0]:
-            return await self.stop(self.decide()[1])
         if self.active:
+            if (
+                self.updated
+                and now - self.updated > timedelta(minutes=5)
+                and self.due > now + timedelta(seconds=15)
+            ):
+                await self.refresh()
+            factor, why = self.decide()
+            if not factor:
+                return await self.stop(why, weather_hold=True)
             if any(self.state(i) != "off" for i in self.ids if i != self.active):
                 return await self.stop("Másik zóna állapota ütközik")
             state = self.state(self.active)
@@ -448,17 +491,38 @@ class Controller:
             return await self.record("Zónaszünet" if self.queue else "Ciklus vége")
         if not self.queue or now < self.due:
             return
+        if not fresh:
+            await self.refresh()
+        if self.closed or self.stopping or self.c["mode"] != "live":
+            return
+        factor, why = self.decide()
+        if not factor:
+            self.queue = []
+            self.due = None
+            return await self.record("Hátralévő zónák kihagyva • " + why)
+        while self.queue:
+            z = self.queue.pop(0)
+            m, reason = self.estimate(z)
+            if m:
+                break
+            await self.record(self.zone_name(z["id"]) + " • Kihagyva – " + reason)
+        else:
+            self.due = None
+            return
         if any(not self.valid(i) or self.state(i) != "off" for i in self.ids):
             self.queue = []
             self.due = None
             return await self.record("Kihagyva • foglalt vagy nem elérhető zóna")
-        z, m = self.queue.pop(0)
         i = z["id"]
         self.active = self.db["pending"] = i
-        self.due = now + timedelta(minutes=m)
+        self.due = dt.now() + timedelta(minutes=m)
         await self.store.async_save(self.db)
         if self.stopping or self.closed:
             return
+        if not self.decide()[0] or any(self.state(j) != "off" for j in self.ids):
+            self.active = self.db["pending"] = self.due = None
+            self.queue = []
+            return await self.record("Megváltoztak a feltételek • indítás elmaradt")
         try:
             async with asyncio.timeout(15):
                 await self.h.services.async_call(
@@ -503,12 +567,6 @@ class Controller:
                     await self.record("Időzítés kihagyva • már fut egy öntözési ciklus")
                     slots = []
             if self.active or self.queue:
-                if (
-                    not self.active
-                    and self.updated
-                    and now - self.updated > timedelta(minutes=20)
-                ):
-                    await self.refresh()
                 await self.advance()
                 if self.active or self.queue:
                     return

@@ -1,13 +1,13 @@
+import sys
 import unittest
 from datetime import datetime
-import sys
 from pathlib import Path
 
 sys.path.insert(
     0,
     str(Path(__file__).resolve().parents[1] / "custom_components" / "casa_irrigation"),
 )
-from logic import defaults, checked, decision, next_run, plan
+from logic import checked, decision, defaults, next_run, zone_minutes
 
 
 class TestGarden(unittest.TestCase):
@@ -31,9 +31,23 @@ class TestGarden(unittest.TestCase):
             self.assertFalse(decision(self.c, temp, fc, wet)[0])
         self.assertEqual(decision(self.c, 22, self.fc, "off")[0], 120)
 
+    def test_zone_rain(self):
+        z = checked(self.c, ["a", "b"])["zones"][0]
+        self.assertEqual(zone_minutes(self.c, z, 100, 2), 5)
+        z["rain_limit"] = 2
+        self.assertEqual(zone_minutes(self.c, z, 100, 2), 0)
+        z["adjust"] = False
+        self.assertEqual(zone_minutes(self.c, z, 50, 2), 10)
+        self.assertEqual(zone_minutes(self.c, z, 0, 4), 0)
+        z["rain_limit"] = 51
+        with self.assertRaises(ValueError):
+            checked(self.c, ["a", "b"])
+
     def test_duration(self):
         self.c["zones"][0]["minutes"] = 60
-        self.assertEqual([m for z, m in plan(self.c, 120)], [60, 12])
+        self.assertEqual(
+            [zone_minutes(self.c, z, 120, 0) for z in self.c["zones"]], [60, 12]
+        )
         self.c["zones"][0]["minutes"] = 61
         with self.assertRaises(ValueError):
             checked(self.c, ["a", "b"])
@@ -80,7 +94,7 @@ class Names(unittest.TestCase):
 
 class Labels(unittest.TestCase):
     def test_generic_and_custom(self):
-        from logic import display_zone, zone_number, clean_event
+        from logic import clean_event, display_zone, zone_number
 
         self.assertEqual(display_zone(4, "Rain Bird Sprinkler 4"), "4. zóna")
         self.assertEqual(display_zone(4, "Kert", "Rain Bird Sprinkler 4"), "Kert")
