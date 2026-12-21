@@ -25,6 +25,12 @@ class Panel extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this.tab = 0;
+    // On a direct page load HA can set hass before customElements.define().
+    // Remove the own property so future updates reach the prototype setter.
+    if (Object.prototype.hasOwnProperty.call(this, "hass")) {
+      this.h = this.hass;
+      delete this.hass;
+    }
   }
   set hass(h) {
     this.h = h;
@@ -374,7 +380,7 @@ class Panel extends HTMLElement {
         ) +
         card(
           "Rain Bird zónavezérlés",
-          '<div class="row">Rain Bird <b>v0.2.2</b></div>',
+          '<div class="row">Rain Bird <b>v0.2.3</b></div>',
         ),
     ];
     const scroll = r.querySelector("main")?.scrollTop || 0;
@@ -492,7 +498,7 @@ nav button.chosen svg{color:inherit}
 .tools{padding:6px 4px}
 .tools button{border-radius:26px}
 @container(max-width:480px){nav button{font-size:clamp(9px,2.65cqw,12px)}nav{padding:3px}footer{padding-inline:4px}}
-</style><div id="wrap"><main><header><img width="38" height="38" alt="" src="/casa-irrigation-assets/icon.png?v=0.2.2"><div><small>${this.h.demo ? "DEMÓ" : "v0.2.2"}</small><h1>${t ? tabs[t] : "Rain Bird zónavezérlés"}</h1></div><b>${modes[s.cfg.mode]}</b></header>
+</style><div id="wrap"><main><header><img width="38" height="38" alt="" src="/casa-irrigation-assets/icon.png?v=0.2.3"><div><small>${this.h.demo ? "DEMÓ" : "v0.2.3"}</small><h1>${t ? tabs[t] : "Rain Bird zónavezérlés"}</h1></div><b>${modes[s.cfg.mode]}</b></header>
  ${Object.values(a).some((v) => !["on", "off"].includes(v)) ? '<p class="warn">Van elérhetetlen zóna. Indítás tiltva.</p>' : ""}
  <div class="content page${t}">${sections[t]()}</div></main>
  <footer><div class="tools"><button data-a="stop" class="stop">■ Leállítás és zár</button><button data-a="save" ${this.dirty ? "" : "disabled"}>Mentés</button></div><nav>${tabs.map((x, i) => `<button data-tab="${i}" class="${i === t ? "chosen" : ""}">${icon(i)}${x}</button>`).join("")}</nav></footer></div>`;
