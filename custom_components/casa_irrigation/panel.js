@@ -380,7 +380,7 @@ class Panel extends HTMLElement {
         ) +
         card(
           "Rain Bird zónavezérlés",
-          '<div class="row">Rain Bird <b>v0.2.3</b></div>',
+          '<div class="row">Beépített felület <b>v0.2.3</b></div>',
         ),
     ];
     const scroll = r.querySelector("main")?.scrollTop || 0;
