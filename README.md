@@ -1,6 +1,6 @@
 # Rain Bird zónavezérlés
 
-Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.3.0 tesztverzió.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
+Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.3.1 tesztverzió.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
 
 ## Telepítés
 
@@ -10,13 +10,9 @@ Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home As
 4. Beállítások → Eszközök és szolgáltatások → Integráció hozzáadása → Rain Bird zónavezérlés. Válaszd ki ugyanannak a vezérlőnek az összes zónáját és az időjárást.
 5. Rendszergazdaként nyisd meg a **Rain Bird zónavezérlés** panelt. Ha kell, frissítsd a böngészőt. Az oldalsáv szerkesztésében húzd a Fűtési statisztika alá. Külön Lovelace-erőforrás és YAML nem szükséges.
 
-## Külön frissíthető felület
-
-A 0.3.0 verziótól a [Rain Bird felület](https://github.com/cia1977/rain-bird-panel) külön HACS-csomagként használható. Az Egyéni tárolóknál az új tároló típusa Irányítópult. A meglévő integrációt tartsd meg. Az átállás után indítsd újra egyszer a Home Assistantot, majd frissítsd a böngészőt. Az oldalsáv és a mentett programok helye változatlan. A Beállítás lapon látszik, melyik felület töltődött be. A külön modul hiányában vagy betöltési hibánál a beépített változat marad elérhető.
-
 ## Frissítés és időjárási szabályok
 
-A külön felület frissítése után elég az oldal újratöltése. Az integráció frissítésekor kövesd a HACS újraindítási kérését.
+A vezérlés és a felület egyetlen HACS-integrációban érkezik. A mentett beállítások módosítása azonnal érvényesül. Frissítéskor kövesd a HACS újraindítási kérését, majd töltsd újra az oldalt.
 
 Az időjáráshoz igazított zónák alapidejét a napi maximum módosítja. 20 °C alatt 50%, 20-tól 75%, 25-től 100%, 32-től 120% a szorzó. Ezt az időt a várható napi csapadék arányosan csökkenti. A saját esőhatár 0 esetén a közös határt követi, egyébként a szigorúbb érvényes. Például 28 °C-os maximum, 4 mm-es határ és 2 mm várható eső mellett 10 percből 5 perc lesz. A rendszer egész percre kerekít, fél perc alatt kihagyja a zónát. A felső korlát 60 perc. A fix idő kikapcsolja az egyedi korrekciót és saját esőhatárt.
 
