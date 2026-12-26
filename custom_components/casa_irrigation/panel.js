@@ -151,6 +151,8 @@ class Panel extends HTMLElement {
           1000,
       ),
     );
+    const bar = this.shadowRoot.querySelector("#elapsed");
+    if (bar) bar.value = Math.max(0, bar.max - seconds);
     node.textContent = seconds
       ? Math.floor(seconds / 60) +
         " perc " +
@@ -219,10 +221,36 @@ class Panel extends HTMLElement {
       card(title, `<strong>${reading(val)} <em>${unit}</em></strong>`);
     const list = (items) =>
       Object.fromEntries(["", ...items].map((i) => [i, i || "Nincs"]));
-    const rows = s.history.filter(
-      (x) => x.zone && x.at.slice(0, 7) === s.now.slice(0, 7),
-    );
-    const sum = (k) => rows.reduce((n, x) => n + x[k], 0);
+    const plan = s.plan || [];
+    const nextZone = (id) => {
+      for (const day of plan) {
+        const slot = day.slots.find(v => !v.past && !day.held && v.zones.includes(id));
+        if (slot) return day.day.slice(5) + " · " + slot.start;
+      }
+      return "–";
+    };
+    const agenda = () => card("Hét nap · mentett program", plan.map(day =>
+      `<article><b>${new Date(day.day+"T12:00").toLocaleDateString("hu-HU",{weekday:"short",month:"short",day:"numeric"})}</b>
+      ${day.held ? " · Halasztva" : s.cfg.mode === "winter" ? " · Téli zár" : ""}
+      ${day.slots.map(v => `<div class="agenda ${day.held || v.past || s.cfg.mode==="winter" ? "dim":""}"><b>${esc(v.start)}</b><span>${v.zones.map(name).join(", ")}</span></div>`).join("") || " · Pihenőnap"}</article>`).join("") +
+      "<p>A kör kezdete látható. A tényleges sorrendet az időjárás és a szünetek is módosítják.</p>");
+    const stats = () => {
+      const today = s.now.slice(0,10), mon = new Date(today);
+      mon.setUTCDate(mon.getUTCDate() - (mon.getUTCDay()+6)%7);
+      return ["Ma","Ezen a héten","Ebben a hónapban"].map((title,i)=>{
+        const from = [today,mon.toISOString().slice(0,10),today.slice(0,8)+"01"][i];
+        const rows = s.history.filter(x=>x.kind==="end" && x.zone && x.at>=from);
+        const sum = (arr,key) => arr.reduce((n,x)=>n+x[key],0);
+        const complete = rows.filter(x=>x.final);
+        const delta = complete.length && complete.every(x=>x.saved!=null) ? sum(complete,"saved") : null;
+        return card(title,`<h2>${sum(rows,"minutes")} perc · ${rows.length && rows.every(x=>x.litres!=null) ? reading(sum(rows,"litres")) : "–"} l</h2>
+          ${delta<0?"Többlet":"Megtakarítás"} az alapidőhöz képest · ${delta==null?"–":reading(Math.abs(delta))} l`);
+      }).join("") + "<p>Befejezett szakaszok a naplóból. A vízhozam alapján becsült érték. Az eltérés csak teljes zónaöntözésekre vonatkozik.</p>";
+    };
+    const info = s.device || {};
+    const alerts = {down:"Kapcsolat megszakadt",up:"Kapcsolat helyreállt",freeze:"Fagyveszély",
+      start:"Öntözési szakasz indul",end:"Szakasz vége",delay:"Halasztás vagy kihagyás",
+      adjust:"Időtartam módosult",fault:"Hiba vagy leállítás",test:"Próba és szimuláció"};
     const buttons = `<button data-a="preview">Próbaszámítás</button>${s.cfg.mode === "live" ? '<button data-a="run">Teljes indítás</button>' : ""}`;
     const rain = s.rain_log || {};
     const days = Array.from({ length: 30 }, (_, j) =>
@@ -238,7 +266,7 @@ class Panel extends HTMLElement {
     const sections = [
       () => `<div class="grid">${metric("Hőmérséklet", s.temp, "°C") + metric("Páratartalom", s.humidity, "%")}</div>
  <section class="hero"><small>${active.length ? "Aktív zóna" : "Következő időpont"}</small><h2>${active.length ? active.map(name).join(", ") : s.cfg.mode === "winter" ? "Téli szünet" : s.next ? time(s.next) : "Nincs ismert időpont"}</h2>
- <p>${s.pending && s.cfg.mode === "winter" ? "Ellenőrizd a szelepet!" : s.due ? '<span id="remaining">Tervezett váltás ' + time(s.due) + "</span>" : s.cfg.mode === "winter" ? "Az öntözés szünetel." : s.decision[1]}</p>${s.upcoming ? `<p>Soron következik · ${name(s.upcoming)}<br>Jelenlegi becslés · ${estimate(s.upcoming)}</p>` : ""}${buttons}</section>
+ <p>${s.pending && s.cfg.mode === "winter" ? "Ellenőrizd a szelepet!" : s.due ? (s.session ? `<progress id="elapsed" max="${s.session.minutes*60}"></progress>` : "") + '<span id="remaining">Tervezett váltás ' + time(s.due) + "</span>" : s.cfg.mode === "winter" ? "Az öntözés szünetel." : s.decision[1]}</p>${s.upcoming ? `<p>Soron következik · ${name(s.upcoming)}<br>Jelenlegi becslés · ${estimate(s.upcoming)}</p>` : ""}${buttons}</section>
  ${card("Zónák állapota", `<div class="dots">${z.map((x, j) => `<button title="${name(x.id)}" data-tab="1" class="${a[x.id]}">${s.numbers?.[x.id] ?? j + 1}</button>`).join("")}</div>`)}
  ${card("Mai előrejelzés", `<h3>${reading(s.forecast.precipitation)} mm · Hőmérsékleti szorzó ${esc(s.decision[0])}%</h3>${esc(s.decision[1])}`)}
  ${chart}${card("Legutóbbi esemény", esc(s.history[0]?.text || "Még nincs esemény."))}`,
@@ -270,11 +298,21 @@ class Panel extends HTMLElement {
             order
               ? `<div class="zrow">${summary}<div class="arrows">${[-1, 1].map((d) => `<button data-move="${i}" data-dir="${d}" aria-label="${title} mozgatása ${d < 0 ? "fel" : "le"}" ${i + d < 0 || i + d >= z.length ? "disabled" : ""}>${d < 0 ? "↑" : "↓"}</button>`).join("")}</div></div>`
               : `<button class="zrow" data-edit="${i}" aria-expanded="${open}">${summary}<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+          ${x.photo && /^\/local\/[a-z0-9_/-]+\.(jpg|jpeg|png|webp)$/i.test(x.photo) ? `<img class="garden" src="${esc(x.photo)}" alt="${title} · zónakép">` : ""}
+          <div class="detail">${estimate(x.id)}<br>Következő tervezett kör · ${esc(nextZone(x.id))}</div>
           <div class="zform" ${open ? "" : "hidden"}>
           <label>Saját név<input data-k="${i}.label" type="text" maxlength="80" placeholder="${name(x.id)}" value="${esc(x.label || "")}"></label>
           <div class="grid">${num(i + ".minutes", "Alapidő (perc)", 1, 60, x.minutes)}${num(i + ".flow", "Vízhozam (l/perc)", 0, 500, x.flow)}</div>
           ${check(i + ".enabled", "Zóna engedélyezése", x.enabled)}${check(i + ".adjust", "Időjárás szerinti időtartam", x.adjust)}
           ${x.adjust ? num(i + ".rain_limit", "Saját esőhatár (mm) · 0 = közös", 0, 50, x.rain_limit ?? 0) : ""}
+          <label>Zónakép · helyi elérési út<input type="text" data-k="${i}.photo" placeholder="/local/kert/terasz.jpg" value="${esc(x.photo)}"></label>
+          ${!x.adjust ? `<label>Kézi korrekció <output>${x.percent}%</output><input type="range" min="-100" max="100" step="1" value="${x.percent}" data-k="${i}.percent"></label>` : ""}
+          <div class="grid">${check(i+".morning","Reggel",x.morning)}${check(i+".evening","Este",x.evening)}</div>
+          <div class="daypick">${["H","K","Sze","Cs","P","Szo","V"].map((v,j)=>check(i+".d"+j,v,x["d"+j])).join("")}</div>
+          <label>Heti program szűrése<select data-k="${i}.rule">${Object.entries({all:"Kijelölt napok",odd:"Páratlan dátum",even:"Páros dátum",interval:"Ismétlődés"}).map(([v,n])=>`<option value="${v}" ${x.rule===v?"selected":""}>${n}</option>`).join("")}</select></label>
+          ${x.rule==="interval" ? `<label>Kezdőnap<input type="date" required data-k="${i}.anchor" value="${esc(x.anchor)}"></label>${num(i+".interval","Hány naponta?",1,31,x.interval)}` : ""}
+          ${num(i+".cycle","Szakasz hossza (perc) · 0 = folyamatos",0,60,x.cycle)}
+          ${num(i+".soak","Beszivárgási szünet (perc)",1,60,x.soak)}
           <p>Mentett beállításokkal ma · ${estimate(x.id)}</p>
           ${s.cfg.mode === "live" ? `<button data-run="${i}" ${!x.enabled || s.busy ? "disabled" : ""}>Öntözés indítása</button>` : ""}</div>`
           }
@@ -308,9 +346,9 @@ class Panel extends HTMLElement {
             `<div class="schedule">
           <div class="dayrow captions"><span>Nap</span><span>Reggel</span><span>Este</span></div>
           ${c.week.map((row, i) => `<div class="dayrow"><span class="weekday">${weekdays[i]}</span>${slot(row, i, true)}${slot(row, i, false)}</div>`).join("")}</div>
-          <p>Mindkét indítás a teljes engedélyezett zónasort futtatja. Ha még tart az előző öntözés, a következő kimarad.</p>`,
+          <p>A zónák saját nap- és napszakbeállításai szűrik a heti programot. Ha még tart az előző öntözés, a következő kimarad.</p>`,
           ) +
-          `<div class="grid timing">${card("Zónaváltás", num("pause", "Szünet (mp)", 10, 600))}${card("Mentett program", `<h3>${s.cfg.mode === "winter" ? "Téli szünet" : s.next ? time(s.next) : "Nincs ismert időpont"}</h3><p>${modes[s.cfg.mode]}</p>`)}${card("Heti indítások", `<h3>${c.week.filter((x) => x.morning).length} reggeli · ${c.week.filter((x) => x.evening).length} esti</h3><p>Az időjárási szabályok mindkét indításra érvényesek.</p>`)}</div>`
+          `<div class="grid timing">${card("Kézi halasztás",`<label>Újra engedélyezve ettől a naptól<input type="date" required data-k="hold" value="${esc(c.hold)}"></label><button data-a="today">Halasztás törlése</button><p>A kézi indítást is tiltja. Mentés után érvényes.</p>`)}${card("Zónaváltás", num("pause", "Szünet (mp)", 10, 600))}${card("Mentett program", `<h3>${s.cfg.mode === "winter" ? "Téli szünet" : s.next ? time(s.next) : "Nincs ismert időpont"}</h3><p>${modes[s.cfg.mode]}</p>`)}${card("Heti indítások", `<h3>${c.week.filter((x) => x.morning).length} reggeli · ${c.week.filter((x) => x.evening).length} esti</h3><p>Az időjárási szabályok mindkét indításra érvényesek.</p>`)}</div>` + agenda()
         );
       },
       () =>
@@ -326,7 +364,7 @@ class Panel extends HTMLElement {
             `<p>Korrekció a napi maximum alapján<br>20 °C alatt 50% · 20–24,9 °C 75% · 25–31,9 °C 100% · 32 °C-tól 120%. Legfeljebb 60 perc zónánként.</p><p>Minden zóna előtt újra ellenőrizzük az előrejelzést. Az időjáráshoz igazított idő a várható esővel arányosan csökken. A saját és a közös esőhatár közül az alacsonyabb érvényes.</p><p>Eső, zivatar, fagyveszély vagy hiányzó adat esetén a fix idejű zónák is kimaradnak.</p>`,
         ),
       () =>
-        `<div class="grid">${metric("Havi terv¹", sum("minutes"), "perc") + metric("Becsült víz", rows.length && rows.every((x) => x.litres) ? sum("litres") : "–", "l")}</div><p>¹ Az elindított zónák tervezett ideje az elérhető naplóból. A megszakítások nincsenek levonva.</p>` +
+        `<div>${stats()}</div>` +
         card(
           "Események",
           s.history
@@ -379,8 +417,15 @@ class Panel extends HTMLElement {
             ),
         ) +
         card(
-          "Rain Bird zónavezérlés",
-          '<div class="row">Rain Bird <b>v0.3.1</b></div>',
+          "Telefonos jelzések",
+          Object.entries(alerts).map(([k,v])=>check("alert_"+k,v)).join("") +
+          "<p>A kapcsolóknak a kiválasztott mobilalkalmazással van hatásuk.</p>"
+        ) +
+        card(
+          "Vezérlő · v0.4.0",
+          `<h3>${esc(info.model || "Rain Bird")} · ${Object.values(a).every(v=>["on","off"].includes(v))?"Elérhető":"Hiányos kapcsolat"}</h3>
+          <p>Cím · ${esc(info.host)}<br>HA által jelzett verzió · ${esc(info.version)}<br>Legrégebbi zónajelentés · ${time(info.report)}</p>
+          ${info.sync ? `<button data-a="sync" ${s.busy ? "disabled" : ""}>Óra szinkronizálása</button>` : "Időszinkronizálás nem érhető el. Ellenőrizd a Rain Bird eszköz gombjait."}`,
         ),
     ];
     const scroll = r.querySelector("main")?.scrollTop || 0;
@@ -498,7 +543,16 @@ nav button.chosen svg{color:inherit}
 .tools{padding:6px 4px}
 .tools button{border-radius:26px}
 @container(max-width:480px){nav button{font-size:clamp(9px,2.65cqw,12px)}nav{padding:3px}footer{padding-inline:4px}}
-</style><div id="wrap"><main><header><img width="38" height="38" alt="" src="/casa-irrigation-assets/icon.png?v=0.3.1"><div><small>${this.h.demo ? "DEMÓ" : "v0.3.1"}</small><h1>${t ? tabs[t] : "Rain Bird zónavezérlés"}</h1></div><b>${modes[s.cfg.mode]}</b></header>
+.garden{width:100%;height:145px;object-fit:cover;display:block}
+.detail{padding:10px 18px 15px;font-size:13px;color:#b9d5db}
+.daypick,.agenda{display:flex;flex-wrap:wrap;gap:10px}
+.daypick label{display:flex;flex-direction:column;align-items:center;font-size:12px}
+.agenda b,output{color:var(--mint)}.dim{opacity:.66}
+progress,input[type=range]{accent-color:var(--mint);width:100%;display:block}
+input[type=date]{background:#141c25;padding:8px;color:white;border:1px solid #536375;border-radius:10px}
+section,.content>div{min-width:0;overflow-wrap:anywhere}
+.page2>section:last-child{grid-column:1/-1}
+</style><div id="wrap"><main><header><img width="38" height="38" alt="" src="/casa-irrigation-assets/icon.png?v=0.4.0"><div><small>${this.h.demo ? "DEMÓ" : "v0.4.0"}</small><h1>${t ? tabs[t] : "Rain Bird zónavezérlés"}</h1></div><b>${modes[s.cfg.mode]}</b></header>
  ${Object.values(a).some((v) => !["on", "off"].includes(v)) ? '<p class="warn">Van elérhetetlen zóna. Indítás tiltva.</p>' : ""}
  <div class="content page${t}">${sections[t]()}</div></main>
  <footer><div class="tools"><button data-a="stop" class="stop">■ Leállítás és zár</button><button data-a="save" ${this.dirty ? "" : "disabled"}>Mentés</button></div><nav>${tabs.map((x, i) => `<button data-tab="${i}" class="${i === t ? "chosen" : ""}">${icon(i)}${x}</button>`).join("")}</nav></footer></div>`;
@@ -508,10 +562,11 @@ nav button.chosen svg{color:inherit}
       const el = e.target,
         k = el.dataset.k;
       if (!k) return;
+      if (el.type === "range") el.parentElement.querySelector("output").textContent = el.value+"%";
       const v =
         el.type === "checkbox"
           ? el.checked
-          : el.type === "number"
+          : ["number","range"].includes(el.type)
             ? el.valueAsNumber
             : el.value;
       if (k.startsWith("week.")) {
@@ -525,7 +580,8 @@ nav button.chosen svg{color:inherit}
       } else if (k.includes(".")) {
         let [i, key] = k.split(".");
         z[i][key] = v;
-        if (key === "enabled" || key === "adjust") {
+        if (key === "rule" && v === "interval" && z[i].anchor === "2000-01-01") z[i].anchor = s.now.slice(0,10);
+        if (key === "enabled" || key === "adjust" || key === "rule") {
           this.dirty = true;
           this.render();
           return;
@@ -545,6 +601,15 @@ nav button.chosen svg{color:inherit}
       const el = e.target.closest("button");
       if (!el) return;
       const { tab, dawn, a, run } = el.dataset;
+      if (a === "today") {
+        c.hold = s.now.slice(0,10);
+        this.dirty = true;
+        return this.render();
+      }
+      if (a === "sync" && info.sync && !s.busy && confirm("Beállítod a vezérlő óráját a Home Assistant idejére?")) {
+        this.h.callService("button","press",{entity_id:info.sync}).catch(e=>alert(e.message));
+        return;
+      }
       if (a === "reload") {
         if (
           !this.dirty ||
@@ -608,6 +673,8 @@ nav button.chosen svg{color:inherit}
         }
         const bad = z.find(
           (x) =>
+            !Number.isInteger(x.cycle) || x.cycle<0 || x.cycle>60 ||
+            !Number.isInteger(x.soak) || x.soak<1 || x.soak>60 ||
             !Number.isInteger(x.minutes) ||
             x.minutes < 1 ||
             x.minutes > 60 ||

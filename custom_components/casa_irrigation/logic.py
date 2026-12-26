@@ -27,6 +27,15 @@ def checked(c, ids):
         z["id"] for z in c["zones"]
     ) != sorted(ids):
         raise ValueError("Hibás zónák vagy üzemmód")
+    def date_field(obj, key):
+        value = obj.setdefault(key, "2000-01-01")
+        if datetime.strptime(value, "%Y-%m-%d").date().isoformat() != value:
+            raise ValueError("Érvénytelen dátum")
+
+    date_field(c, "hold")
+    for kind in ALERTS:
+        if type(c.setdefault("alert_"+kind, bool(c["notify"]))) is not bool:
+            raise ValueError("Hibás értesítés")
     for d in c["days"]:
         number(d, 0, 6)
     if datetime.strptime(c["time"], "%H:%M").strftime("%H:%M") != c["time"]:
@@ -38,6 +47,19 @@ def checked(c, ids):
     number(c["rain"], 1, 50)
     number(c["frost"], 2, 12)
     for z in c["zones"]:
+        number(z.setdefault("percent", 0), -100, 100)
+        number(z.setdefault("cycle", 0), 0, 60)
+        number(z.setdefault("soak", 5), 1, 60)
+        number(z.setdefault("interval", 1), 1, 31)
+        date_field(z, "anchor")
+        if z.setdefault("rule", "all") not in ("all", "odd", "even", "interval"):
+            raise ValueError("Hibás gyakoriság")
+        for key in ["morning", "evening", *(f"d{n}" for n in range(7))]:
+            if type(z.setdefault(key, True)) is not bool:
+                raise ValueError("Hibás nap")
+        photo = z.setdefault("photo", "")
+        if photo and not re.fullmatch(r"/local/[a-zA-Z0-9_/-]+[.](?:jpg|jpeg|png|webp)", photo, re.I):
+            raise ValueError("Képútvonal pl. /local/kert/terasz.jpg")
         label = z.get("label", "")
         if (
             not isinstance(label, str)
@@ -94,6 +116,8 @@ def scheduled(c, date, sun, last):
     for slot, key in (("morning", "am"), ("evening", "pm")):
         if not row[slot] or (last.get(slot) if isinstance(last, dict) else last) == day:
             continue
+        if day < c.get("hold", "") or not any(matches(z, date.date(), slot) for z in c["zones"]):
+            continue
         if slot == "morning" and row["dawn"]:
             if sun and sun.date() == date.date():
                 yield slot, sun
@@ -106,7 +130,7 @@ def scheduled(c, date, sun, last):
 
 
 def next_run(c, now, sun, last):
-    for offset in range(8):
+    for offset in range(32):
         times = [
             t
             for _, t in scheduled(c, now + timedelta(days=offset), sun, last)
@@ -217,10 +241,57 @@ def zone_minutes(config, zone, factor, rain):
     if not factor or not zone["enabled"]:
         return 0
     if not zone["adjust"]:
-        return zone["minutes"]
+        return min(60, (zone["minutes"] * (100 + zone.get("percent", 0)) + 50) // 100)
     limit = min(config["rain"], zone.get("rain_limit") or config["rain"])
     if rain >= limit:
         return 0
     # Linear reduction, rounded once to whole controller minutes.
     value = zone["minutes"] * factor / 100 * (1 - rain / limit)
     return min(60, int(value + 0.5))
+
+
+ALERTS = ("down", "up", "freeze", "start", "end", "delay", "adjust", "fault", "test")
+
+
+def matches(z, day, slot):
+    if not z["enabled"] or not z.get(slot, True) or not z.get(f"d{day.weekday()}", True):
+        return False
+    rule = z.get("rule")
+    if rule == "interval":
+        delta = (day - datetime.fromisoformat(z["anchor"]).date()).days
+        return delta >= 0 and delta % z["interval"] == 0
+    if rule in ("odd", "even"):
+        return day.day % 2 == (1 if rule == "odd" else 0)
+    return True
+
+
+def calendar(c, now, sun, last):
+    result = []
+    for offset in range(7):
+        stamp = now + timedelta(days=offset)
+        day = stamp.date()
+        row = c["week"][day.weekday()]
+        slots = []
+        for slot, key in (("morning", "am"), ("evening", "pm")):
+            if not row[slot]:
+                continue
+            dawn = slot == "morning" and row["dawn"]
+            start = (sun.strftime("%H:%M") if sun and sun.date() == day else "Napkelte") if dawn else row[key]
+            zones = [z["id"] for z in c["zones"] if matches(z, day, slot)]
+            if zones:
+                past = last.get(slot) == day.isoformat() or (
+                    not offset and start != "Napkelte" and start < now.strftime("%H:%M"))
+                slots.append(dict(start=start, zones=zones, past=past))
+        result.append(dict(day=day.isoformat(), slots=slots, held=day.isoformat() < c["hold"]))
+    return result
+
+
+def segment(zone, estimate):
+    """Never extend an already split run when the weather changes."""
+    total = min(estimate, zone.get("_limit", estimate))
+    used = zone.get("_used", 0)
+    minutes = min(max(0, total - used), zone["cycle"] or 60)
+    follow = None
+    if used + minutes < total:
+        follow = dict(zone, _limit=total, _used=used + minutes)
+    return minutes, follow

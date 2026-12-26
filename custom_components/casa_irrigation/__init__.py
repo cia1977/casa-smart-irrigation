@@ -9,12 +9,13 @@ import voluptuous as vol
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components import websocket_api as ws
 from homeassistant.components.http import StaticPathConfig
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt
 
 from .logic import (
+    calendar, matches, segment,
     checked,
     clean_event,
     dashboard_names,
@@ -128,6 +129,9 @@ class Controller:
         self.fc = {}
         self.updated = None
         self.rise = None
+        self.online = self.freezing = None
+        self.session = None
+        self.pause = 0
 
     async def load(self):
         self.db = await self.store.async_load() or dict(
@@ -217,6 +221,8 @@ class Controller:
         return unit
 
     def decide(self):
+        if dt.now().date().isoformat() < self.c["hold"]:
+            return 0, "Kézi halasztás"
         a = self.attrs(self.weather)
         state = self.state(self.weather)
         if state in ("unknown", "unavailable"):
@@ -309,6 +315,23 @@ class Controller:
                 }
                 await self.store.async_save(self.db)
 
+    def device_info(self):
+        registry = er.async_get(self.h)
+        zone = registry.async_get(self.ids[0])
+        if not zone or zone.platform != "rainbird" or not zone.config_entry_id:
+            return {}
+        entry = self.h.config_entries.async_get_entry(zone.config_entry_id)
+        device = dr.async_get(self.h).async_get(zone.device_id) if zone.device_id else None
+        sync = next((e.entity_id for e in er.async_entries_for_config_entry(registry, zone.config_entry_id)
+                     if e.platform == "rainbird" and e.domain == "button"
+                     and e.translation_key in ("sync_time", "sync_clock") and not e.disabled
+                     and e.device_id == zone.device_id), None)
+        reports = [self.h.states.get(i) for i in self.ids]
+        return dict(host=entry.data.get("host") if entry else None,
+                    version=device.sw_version if device else None,
+                    model=device.model if device else None, sync=sync,
+                    report=min((dt.as_local(x.last_reported).isoformat() for x in reports if x), default=None))
+
     def view(self):
         a = self.attrs(self.weather)
         now = dt.now()
@@ -321,6 +344,9 @@ class Controller:
                     for event in self.db["history"]
                 ],
             },
+            device=self.device_info(),
+            plan=calendar(self.c, now, self.sun(), self.db["last"]),
+            session=self.session,
             numbers={i: self.number(i) for i in self.ids},
             now=now.isoformat(),
             temp=a.get("temperature") if a.get("temperature_unit") == "°C" else None,
@@ -338,18 +364,40 @@ class Controller:
             names={i: self.zone_name(i) for i in self.ids},
         )
 
-    async def record(self, text, **extra):
+    async def monitor(self):
+        online = all(self.state(i) in ("on", "off") for i in self.ids)
+        if online != self.online:
+            changed = self.online is not None
+            self.online = online
+            if changed or not online:
+                await self.record("Minden zóna elérhető" if online else "Elérhetetlen zóna", "up" if online else "down")
+        attrs = self.attrs(self.weather)
+        values = [attrs.get("temperature")]
+        if self.updated and self.updated.date() == dt.now().date():
+            values.append(self.fc.get("templow"))
+        temps = [v for v in values if isinstance(v, (float, int))]
+        if temps and attrs.get("temperature_unit") == "°C":
+            freezing = min(temps) <= self.c["frost"]
+            if freezing and not self.freezing:
+                await self.record(f"Fagyveszély • {min(temps)} °C", "freeze")
+            self.freezing = freezing
+
+    async def record(self, text, kind="fault", **extra):
         history = self.db["history"]
-        history.insert(0, dict(at=dt.now().isoformat(), text=text, **extra))
+        history.insert(0, dict(at=dt.now().isoformat(), text=text, kind=kind, **extra))
         del history[1000:]
         await self.store.async_save(self.db)
         n = self.c["notify"]
-        if n and self.h.services.has_service("notify", n):
-            await self.h.services.async_call(
-                "notify", n, {"message": text, "title": "Rain Bird zónavezérlés"}
-            )
+        if n and self.c.get("alert_" + kind) and self.h.services.has_service("notify", n):
+            try:
+                await self.h.services.async_call(
+                    "notify", n, {"message": text, "title": "Rain Bird zónavezérlés"}
+                )
+            except Exception:
+                LOG.warning("Notification failed", exc_info=True)
 
     async def stop(self, reason="Leállítás és téli zár", *, weather_hold=False):
+        self.session = None
         previous_mode = self.c["mode"]
         self.queue = []
         self.stopping = False
@@ -379,7 +427,7 @@ class Controller:
         self.active = self.db["pending"] = None
         if weather_hold and not self.closed:
             self.c["mode"] = previous_mode
-        await self.record(reason)
+        await self.record(reason, "delay" if weather_hold else "fault")
 
     async def action(self, op, data):
         if op == "get":
@@ -393,7 +441,7 @@ class Controller:
         if op == "names":
             return await self.read_names()
         if op == "save":
-            if "week" not in data["cfg"]:
+            if "hold" not in data["cfg"] or "week" not in data["cfg"]:
                 raise ValueError("Frissítsd az oldalt a heti időzítés betöltéséhez.")
             c = checked(data["cfg"], self.ids)
             if c["sensor"] and not c["sensor"].startswith("binary_sensor."):
@@ -402,8 +450,11 @@ class Controller:
                 raise ValueError("Hibás értesítő")
             if c["mode"] == "live" and data.get("confirm") != "LIVE":
                 raise ValueError("Élesítés nincs jóváhagyva")
+            changed = c["hold"] != self.c["hold"]
             self.db["rev"] += 1
             self.c = self.db["cfg"] = c
+            if changed:
+                return await self.record("Halasztás vége • " + c["hold"], "delay")
             await self.store.async_save(self.db)
             return
         if op == "run" and (self.c["mode"] != "live" or data.get("confirm") != "RUN"):
@@ -420,21 +471,24 @@ class Controller:
         mm = float(self.fc["precipitation"])
         minutes = zone_minutes(self.c, z, factor, mm)
         if not minutes:
+            if not z["adjust"]:
+                return 0, "Kézi korrekció után nulla perc"
             return 0, "Zóna esőhatára" if mm >= (
                 z.get("rain_limit") or self.c["rain"]
             ) else "Túl rövid idő"
-        return minutes, "Időjárás szerint" if z["adjust"] else "Fix idő"
+        return minutes, "Időjárás szerint" if z["adjust"] else f"Kézi {z['percent']:+d}%"
 
-    async def begin(self, test, zone=None):
+    async def begin(self, test, zone=None, slots=None):
         rows = [
             z for z in self.c["zones"] if z["enabled"] and (not zone or zone == z["id"])
+            and (not slots or any(matches(z, dt.now().date(), slot) for slot in slots))
         ]
         prefix = "Próba • " if test else ""
         if not rows:
-            return await self.record(prefix + "Nincs kijelölt zóna")
+            return await self.record(prefix + "Nincs kijelölt zóna", "test" if test else "delay")
         factor, why = self.decide()
         if not factor:
-            return await self.record(prefix + why)
+            return await self.record(prefix + why, "test" if test else "delay")
         if test:
             parts = []
             for z in rows:
@@ -444,7 +498,7 @@ class Controller:
                     + " · "
                     + (f"{m} perc" if m else "kihagyva – " + reason)
                 )
-            return await self.record(prefix + " / ".join(parts))
+            return await self.record(prefix + " / ".join(parts), "test")
         if self.c["mode"] != "live" or self.closed or self.stopping:
             return
         self.queue = rows
@@ -487,8 +541,10 @@ class Controller:
             if state != "off" or now < self.due - timedelta(seconds=10):
                 return await self.stop("Eltérő futásidő vagy hiányzó visszajelzés")
             self.active = self.db["pending"] = None
-            self.due = now + timedelta(seconds=self.c["pause"]) if self.queue else None
-            return await self.record("Zónaszünet" if self.queue else "Ciklus vége")
+            self.due = now + timedelta(seconds=self.pause) if self.queue else None
+            done, self.session = self.session, None
+            return await self.record(self.zone_name(done["zone"]) + (" • szünet" if self.queue else " • ciklus vége"),
+                                     "end", **done)
         if not self.queue or now < self.due:
             return
         if not fresh:
@@ -499,13 +555,15 @@ class Controller:
         if not factor:
             self.queue = []
             self.due = None
-            return await self.record("Hátralévő zónák kihagyva • " + why)
+            return await self.record("Hátralévő zónák kihagyva • " + why, "delay")
         while self.queue:
             z = self.queue.pop(0)
             m, reason = self.estimate(z)
+            total = min(m, z.get("_limit", 60))
+            m, follow = segment(z, m)
             if m:
                 break
-            await self.record(self.zone_name(z["id"]) + " • Kihagyva – " + reason)
+            await self.record(self.zone_name(z["id"]) + " • Kihagyva – " + reason, "delay")
         else:
             self.due = None
             return
@@ -535,12 +593,15 @@ class Controller:
                 raise ValueError
         except Exception:
             return await self.stop("Indítási hiba • ellenőrizd a vezérlőt")
-        await self.record(
-            f"{self.zone_name(i)} • {m} perc",
-            zone=i,
-            minutes=m,
-            litres=m * z["flow"] or None,
-        )
+        if follow:
+            self.queue.insert(0, follow)
+        self.pause = z["soak"] * 60 if follow else self.c["pause"]
+        self.session = dict(zone=i, minutes=m, litres=m*z["flow"] or None,
+                            saved=(z["minutes"]-total)*z["flow"] if z["flow"] and not follow else None,
+                            final=not follow)
+        await self.record(f"{self.zone_name(i)} • {m} perc", "start")
+        if total != z["minutes"] and not z.get("_used"):
+            await self.record(f"{self.zone_name(i)} • {z['minutes']} → {total} perc", "adjust")
 
     async def tick(self, _):
         if self.closed or self.lock.locked():
@@ -552,6 +613,8 @@ class Controller:
                     self.active = self.db["pending"] = None
                     await self.record("A zóna kikapcsolt állapotot jelez")
                 return
+            if not self.active:
+                await self.monitor()
             if self.rise is None or now > self.rise + timedelta(minutes=1):
                 self.rise = self.sun()
             slots = (
@@ -572,7 +635,7 @@ class Controller:
                     return
             if slots:
                 await self.refresh()
-                await self.begin(self.c["mode"] == "test")
+                await self.begin(self.c["mode"] == "test", slots=slots)
             elif not self.updated or now - self.updated > timedelta(
                 minutes=25 if self.fc else 5
             ):

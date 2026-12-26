@@ -61,7 +61,7 @@ with sync_playwright() as pw:
                 return el.h === next;
             }""")
             page.locator('[data-tab="5"]').click()
-            assert "v0.3.1" in page.locator("main").inner_text()
+            assert "v0.4.0" in page.locator("main").inner_text()
             page.reload()
         print(order, "OK")
     assert not any("/hacsfiles/" in url for url in requests)
