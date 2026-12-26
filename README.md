@@ -1,6 +1,6 @@
 # Rain Bird zónavezérlés
 
-Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.4.0 tesztverzió.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
+Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.4.0 kiadás.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
 
 ## Telepítés
 
@@ -34,7 +34,7 @@ Az Otthon lapon a Próbaszámítás téli zár mellett is használható. A Napl�
 
 ## Újdonságok a 0.4.0 változatban
 
-A tesztágon lévő verziót a GitHub oldalán a Code → Download ZIP menüből töltheted le. Készíts mentést, majd a csomagból csak a custom_components/casa_irrigation könyvtárat másold a config/custom_components alá, a régi integráció helyére. A Python-kód miatt egyszer indítsd újra a Home Assistantot, majd frissítsd a böngészőt. A korábbi mód és program megmarad. Frissítés előtt ellenőrizd a téli zárat. Első alkalommal használd a Próbaszámítást.
+Készíts mentést, majd a HACS-ban frissítsd a Rain Bird zónavezérlést a 0.4.0 verzióra. A Python-kód miatt egyszer indítsd újra a Home Assistantot, majd frissítsd a böngészőt. A korábbi mód és program megmarad. Frissítés előtt ellenőrizd a téli zárat. Első alkalommal használd a Próbaszámítást.
 
 1. **Zónák** – képhez tegyél JPG, PNG vagy WebP fájlt a config/www/kert mappába. A mezőbe például `/local/kert/terasz.jpg` kerül. Egyszerű, ékezet és szóköz nélküli fájlnevet használj. A /local képei bejelentkezés nélkül elérhetők lehetnek, ezért csak megosztható képet válassz.
 2. **Szűrés** – a heti programhoz zónánként válassz reggelt, estét és napokat. A páros/páratlan dátum vagy az 1–31 napos ismétlés tovább szűri ezeket. A kézi indítás kihagyja a naptári szűrést. A halasztás a megadott nap kezdetéig minden panelindítást tilt. A naptár hét napra előre a körök indulását mutatja, az időjárás később módosíthatja a tervet.
