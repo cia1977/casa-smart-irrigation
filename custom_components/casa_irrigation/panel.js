@@ -552,6 +552,39 @@ progress,input[type=range]{accent-color:var(--mint);width:100%;display:block}
 input[type=date]{background:#141c25;padding:8px;color:white;border:1px solid #536375;border-radius:10px}
 section,.content>div{min-width:0;overflow-wrap:anywhere}
 .page2>section:last-child{grid-column:1/-1}
+
+/* Casa Glass */
+:host {
+  --cg-surface: radial-gradient(ellipse at 23% -18%, #ffffff44, transparent 58%),
+    linear-gradient(148deg, #303035ed, #141418ed 76%);
+  --cg-gold: radial-gradient(ellipse at 25% -15%, #fff3cc66, transparent 58%),
+    linear-gradient(145deg, #965f1d, #412506);
+  --cg-rim: inset 0 2px 3px #ffffff65, inset 0 -4px 10px #0005,
+    inset 0 0 0 3px #ffffff08, 0 5px 14px #0003;
+}
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
+  outline: 2px solid #ffdb97; outline-offset: -3px;
+}
+section, .hero, .zone, nav {
+  background: var(--cg-surface); border: 1px solid #fff0d64d;
+  border-radius: 26px; box-shadow: var(--cg-rim); color: #fffaf4;
+}
+nav button.chosen {
+  background: var(--cg-gold); border-color: #ffda8b; color: #fff9eb;
+  box-shadow: var(--cg-rim), inset 0 0 18px #ffce742e;
+}
+
+nav { border-radius: 36px; }
+.zone.watering, .dots button.on {
+  background: radial-gradient(ellipse at 20% -15%,#dcfff252,transparent 58%),
+    linear-gradient(135deg,#14604c,#0a352c);
+  border-color:#64ebbd; color:#edfff8; box-shadow:var(--cg-rim);
+}
+.watering .zn { background:#09342a; color:#87ffda; }
+.zone.missing { border:1px dashed #f69a82; }
+.zone.opened { border-color:#8fefd8; }
+.dots button { border-radius:15px; border:1px solid #ffffff36; background:#14151b91; }
+@container (max-width:740px) { section,.hero,.zone { border-radius:19px; } }
 </style><div id="wrap"><main><header><img width="38" height="38" alt="" src="/casa-irrigation-assets/icon.png?v=0.4.0"><div><small>${this.h.demo ? "DEMÓ" : "v0.4.0"}</small><h1>${t ? tabs[t] : "Rain Bird zónavezérlés"}</h1></div><b>${modes[s.cfg.mode]}</b></header>
  ${Object.values(a).some((v) => !["on", "off"].includes(v)) ? '<p class="warn">Van elérhetetlen zóna. Indítás tiltva.</p>' : ""}
  <div class="content page${t}">${sections[t]()}</div></main>
