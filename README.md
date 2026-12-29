@@ -1,6 +1,12 @@
 # Rain Bird zónavezérlés
 
-Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.4.0 kiadás.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
+**0.5.0 · Casa Glass**
+
+Casa Glass megjelenés, zöld kiemelés az éppen öntöző zónákon. A téli zár, az időzítések és a vezérlés változatlanok.
+
+HACS-frissítés után indítsd újra a Home Assistantot, majd töltsd újra a panelt.
+
+Magyar nyelvű öntözésvezérlés egy Rain Bird vezérlőhöz, külön Home Assistant oldalsávpanellel. **0.5.0 kiadás.** Az első beállítás után téli zárral indul, üres heti programmal. Fizikai vezérlővel még nem ellenőrzött kiadás.
 
 ## Telepítés
 

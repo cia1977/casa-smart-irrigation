@@ -422,7 +422,7 @@ class Panel extends HTMLElement {
           "<p>A kapcsolóknak a kiválasztott mobilalkalmazással van hatásuk.</p>"
         ) +
         card(
-          "Vezérlő · v0.4.0",
+          "Vezérlő · v0.5.0",
           `<h3>${esc(info.model || "Rain Bird")} · ${Object.values(a).every(v=>["on","off"].includes(v))?"Elérhető":"Hiányos kapcsolat"}</h3>
           <p>Cím · ${esc(info.host)}<br>HA által jelzett verzió · ${esc(info.version)}<br>Legrégebbi zónajelentés · ${time(info.report)}</p>
           ${info.sync ? `<button data-a="sync" ${s.busy ? "disabled" : ""}>Óra szinkronizálása</button>` : "Időszinkronizálás nem érhető el. Ellenőrizd a Rain Bird eszköz gombjait."}`,
@@ -585,7 +585,7 @@ nav { border-radius: 36px; }
 .zone.opened { border-color:#8fefd8; }
 .dots button { border-radius:15px; border:1px solid #ffffff36; background:#14151b91; }
 @container (max-width:740px) { section,.hero,.zone { border-radius:19px; } }
-</style><div id="wrap"><main><header><img width="38" height="38" alt="" src="/casa-irrigation-assets/icon.png?v=0.4.0"><div><small>${this.h.demo ? "DEMÓ" : "v0.4.0"}</small><h1>${t ? tabs[t] : "Rain Bird zónavezérlés"}</h1></div><b>${modes[s.cfg.mode]}</b></header>
+</style><div id="wrap"><main><header><img width="38" height="38" alt="" src="/casa-irrigation-assets/icon.png?v=0.4.0"><div><small>${this.h.demo ? "DEMÓ" : "v0.5.0"}</small><h1>${t ? tabs[t] : "Rain Bird zónavezérlés"}</h1></div><b>${modes[s.cfg.mode]}</b></header>
  ${Object.values(a).some((v) => !["on", "off"].includes(v)) ? '<p class="warn">Van elérhetetlen zóna. Indítás tiltva.</p>' : ""}
  <div class="content page${t}">${sections[t]()}</div></main>
  <footer><div class="tools"><button data-a="stop" class="stop">■ Leállítás és zár</button><button data-a="save" ${this.dirty ? "" : "disabled"}>Mentés</button></div><nav>${tabs.map((x, i) => `<button data-tab="${i}" class="${i === t ? "chosen" : ""}">${icon(i)}${x}</button>`).join("")}</nav></footer></div>`;
